@@ -27,7 +27,7 @@ foreach($pair in @(@('web','Planner App/Planner App.csproj'),@('api','Planner.Ap
 $schema=Join-Path $release 'schema'; New-Item -ItemType Directory -Path $schema | Out-Null
 Copy-Item -LiteralPath (Join-Path $projectRoot 'PlannerDb/bin/Release/PlannerDb.dacpac') -Destination $schema
 $ops=Join-Path $release 'ops'; New-Item -ItemType Directory -Path $ops | Out-Null
-foreach($file in @('demo_server.py','planner-demo-api.service','planner-demo-web.service','Caddyfile.example','RUNBOOK.md')){
+foreach($file in @('demo_server.py','prepare_login_portal.py','planner-demo-api.service','planner-demo-web.service','Caddyfile.example','Caddyfile.integrated.example','RUNBOOK.md','LOGIN-INTEGRATION.md')){
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('demo/'+$file)) -Destination $ops
 }
 # Keep the packaged guide's relative links usable outside the source checkout.
@@ -36,7 +36,7 @@ $guide=Get-Content -LiteralPath (Join-Path $ops 'RUNBOOK.md') -Raw
 $releaseDocs=Join-Path $release 'docs'; New-Item -ItemType Directory -Path $releaseDocs | Out-Null
 foreach($name in @('Repository-review-2026-12-02.md','Demo-samples-and-lifecycle-2026-12-02.md','Public-demo-hosting.md')){
     $text=Get-Content -LiteralPath (Join-Path $projectRoot ('docs/'+$name)) -Raw
-    [IO.File]::WriteAllText((Join-Path $releaseDocs $name),$text.Replace('../deploy/demo/RUNBOOK.md','../ops/RUNBOOK.md'),[Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $releaseDocs $name),$text.Replace('../deploy/demo/RUNBOOK.md','../ops/RUNBOOK.md').Replace('../deploy/demo/LOGIN-INTEGRATION.md','../ops/LOGIN-INTEGRATION.md'),[Text.UTF8Encoding]::new($false))
 }
 $files=[ordered]@{}
 foreach($file in Get-ChildItem -LiteralPath $release -Recurse -File | Sort-Object FullName){

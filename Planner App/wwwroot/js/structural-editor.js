@@ -4,7 +4,7 @@
     const root=document.querySelector("#structural-editor");if(!root)return;
     const boot=JSON.parse(document.querySelector("#structural-bootstrap").textContent),$=s=>root.querySelector(s),ui=PlannerEntries;
     const token=$("[name=__RequestVerificationToken]").value,context={};
-    let row,doc,revision=0,saved=0,timer,running,blocked=false,publishing=false,leaving=false,scheduleEditor,clipboard;
+    let row,doc,revision=0,saved=0,timer,running,blocked=false,publishing=false,leaving=false,clipboard;
     const status=text=>{$("#draft-status").textContent=text;$("#draft-status").hidden=!text;};
     const error=text=>{$("#draft-error").textContent=text;$("#draft-error").hidden=!text;};
     const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -340,23 +340,26 @@
     }
     function render(){
         const content=$("#draft-content");
-        const keepOpen=content.querySelector("details[data-scheduling]")?.open;
-        content.replaceChildren();scheduleEditor=null;
+        content.replaceChildren();
         if(row.state!=="Open"){content.append(node("p","alert alert-info",row.state==="Committed"?"These changes were saved.":"This draft was discarded."));if(row.resultId)action(content,"Open saved item",()=>location.href=resultUrl(row));controls();return;}
         renderHeading(content);
         if(row.kind==="R"||["O","R","P"].includes(doc.type)){drawNodes(content,doc.nodes);addControls(content,doc.nodes);}
-        const section=node("details","draft-scheduling");section.dataset.scheduling="";
-        const summary=node("summary"),scheduler=node("div","mt-2");
-        const label=doc.type==="P"?"Schedule reminders":"Scheduling";
+        const section=node("section","draft-scheduling");section.dataset.scheduling="";
+        const summary=node("p","small text-muted mb-0");summary.id="draft-schedule-summary";
+        const label=doc.type==="P"?"Schedule reminders":"Schedule";
         const baseline=row.original.schedule || PlannerSchedule.fromEntry(row.original.entry);
         const initial=doc.schedule || (doc.entry?PlannerSchedule.fromEntry(doc.entry):{...baseline,time:doc.start==null?null:String(Math.floor(doc.start%1440/60)).padStart(2,"0")+":"+String(doc.start%60).padStart(2,"0")});
-        const summaryText=value=>{summary.textContent=label+" · "+PlannerSchedule.describe(value);};
-        summaryText(initial);section.append(summary,scheduler);content.append(section);
-        section.open=!!keepOpen;
+        const summaryText=value=>{summary.textContent=PlannerSchedule.describe(value);};
+        summaryText(initial);
         const occurrence=new URL(location.href).searchParams.get("date");
-        scheduleEditor=PlannerSchedule.mount(scheduler,initial,context,{saved:row.sourceId?baseline:null,occurrence,series:row.kind==="E"&&doc.savedEntry?.isScheduled&&["R","T"].includes(doc.type),completedThroughDate:doc.savedEntry?.completedThroughDate,change:value=>{
-            doc.schedule=value;summaryText(value);touch();
-        }});
+        const button=action(section,label,()=>PlannerSchedule.editDraft(doc.schedule || initial,context,{
+            title:doc.type==="P"?"Schedule reminders":"Scheduling",saved:row.sourceId?baseline:null,occurrence,
+            series:row.kind==="E"&&doc.savedEntry?.isScheduled&&["R","T"].includes(doc.type),
+            completedThroughDate:doc.savedEntry?.completedThroughDate,
+            save:value=>{doc.schedule=value;summaryText(value);touch();}
+        }));
+        button.dataset.editSchedule="";button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-describedby",summary.id);
+        section.append(summary);content.append(section);
         controls();
     }
     function resultUrl(result){
@@ -396,13 +399,12 @@
     async function publish(destination){
         if(blocked||publishing)return;
         const section=root.querySelector("[data-scheduling]");
-        if(!scheduleEditor?.validate()||section?.querySelector(":invalid")){section.open=true;section.querySelector(":invalid")?.reportValidity();return;}
         const name=$("#draft-name");
         if(!name.value.trim()) { name.parentElement.hidden=false;name.focus();error("Enter a title.");return; }
         if(!$("#draft-form").reportValidity()||!await flush())return;
         publishing=true;controls();status("Publishing all draft changes…");
         try{row=await request("/Drafts/Publish/"+row.id,{version:row.version});clean();leaving=true;location.href=destination||resultUrl(row);}
-        catch(failure){error(failure.message);if(section)section.open=true;$("#draft-conflict-help").hidden=failure.status!==409;try{const receipt=await request("/Drafts/Data/"+row.id);if(receipt.state==="Committed"){row=receipt;clean();leaving=true;location.href=destination||resultUrl(receipt);return;}if(receipt.version!==row.version)blocked=true;status("The definition was not published. Your draft is retained.");}catch{blocked=true;status("Publish outcome unconfirmed. Reload this draft to check its status before retrying or discarding.");}backup();}
+        catch(failure){error(failure.message);section?.querySelector("button")?.focus({preventScroll:true});$("#draft-conflict-help").hidden=failure.status!==409;try{const receipt=await request("/Drafts/Data/"+row.id);if(receipt.state==="Committed"){row=receipt;clean();leaving=true;location.href=destination||resultUrl(receipt);return;}if(receipt.version!==row.version)blocked=true;status("The definition was not published. Your draft is retained.");}catch{blocked=true;status("Publish outcome unconfirmed. Reload this draft to check its status before retrying or discarding.");}backup();}
         finally{publishing=false;controls();}
     }
     async function discard(destination,ask=true){

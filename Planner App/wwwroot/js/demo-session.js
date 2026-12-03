@@ -8,6 +8,9 @@
     let lastSent = 0, pending = false, ended = false;
     const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
     const setState = state => { if (bar) bar.dataset.state = state; };
+    // Preserve the server-rendered message when a poll confirms the same status. This avoids
+    // a navigation flash and repeated announcements of unchanged text to screen readers.
+    const setMessage = text => { if (status.textContent !== text) status.textContent = text; };
     const expire = () => {
         if (ended) return;
         ended = true; setState('ended');
@@ -21,11 +24,11 @@
         const remaining = Math.max(0, Math.ceil((Date.parse(data.endsAtUtc) - Date.now()) / 60000));
         const absolute = Date.parse(data.expiresAtUtc) <= Date.parse(data.endsAtUtc);
         setState(remaining <= 5 ? 'warning' : 'active');
-        status.textContent = remaining <= 5
+        setMessage(remaining <= 5
             ? absolute
                 ? `Your demo reaches its time limit in about ${remaining} minute${remaining === 1 ? '' : 's'}. You can then start a fresh demo.`
                 : `Your demo will end after about ${remaining} more minute${remaining === 1 ? '' : 's'} without activity.`
-            : 'Your changes are private and temporary.';
+            : 'Your changes are private and temporary.');
     };
     const check = async (activity = false) => {
         if (ended) return false;
@@ -42,10 +45,10 @@
                 if (ended) return false;
                 show(data); return true;
             }
-            setState('unavailable'); status.textContent = 'The demo is temporarily unavailable. Keep this page open and try again shortly.';
+            setState('unavailable'); setMessage('The demo is temporarily unavailable. Keep this page open and try again shortly.');
         } catch {
             if (ended) return false;
-            setState('unavailable'); status.textContent = 'Unable to check the demo. Keep this page open and reconnect to continue.';
+            setState('unavailable'); setMessage('Unable to check the demo. Keep this page open and reconnect to continue.');
         }
         return false;
     };

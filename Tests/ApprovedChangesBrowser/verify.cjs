@@ -43,6 +43,15 @@ async function serve(event){
  if(url.origin!==base)return cdp('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'});
  if(body)writes.push({path:p,body});
  if(p==='/Entries/Context')return send(event,200,context);
+ if(p==='/Schedule')return send(event,200,page('calendar'),'text/html');
+ if(p==='/Entries/Calendar'){
+  const counts=[0,5,4,2,1,0,0],items=[];
+  for(let i=0;i<42;i++){
+   const date=new Date(Date.UTC(2026,9,26+i)).toISOString().slice(0,10),count=i<7?counts[i]:1;
+   for(let n=0;n<count;n++)items.push({id:10000+i*10+n,date,title:'Plan '+(n+1),type:n%2?'A':'S',isActive:true,time:'09:00:00'});
+  }
+  return send(event,200,{context,items});
+ }
  if(p==='/Settings')return send(event,200,page('settings'),'text/html');
  if(p==='/Schedule/Edit'){
   if(settingsFailure)return send(event,400,{detail:'Rejected test setting'});
@@ -155,6 +164,7 @@ async function pointerClick(selector){
  await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
 }
 function check(actual,expected,message){assert.deepEqual(actual,expected,message);checks++;}
+async function screenshot(name){const shot=await cdp("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});fs.writeFileSync(path.join(dir,name+".png"),Buffer.from(shot.data,"base64"));}
 async function freshDraft(){rows.clear();active=template();await visit('/Drafts/Edit?kind=R&sourceId=1','document.querySelector("#draft-name")&&!document.querySelector("#draft-publish").disabled');}
 async function run(){
  const target=await command('Target.createTarget',{url:'about:blank'});session=(await command('Target.attachToTarget',{targetId:target.targetId,flatten:true})).sessionId;
@@ -167,13 +177,44 @@ async function run(){
  await visit('/Routines/Create','document.querySelector("[data-planner-help=routine]")?.dataset.helpReady');await js('document.querySelector("[data-planner-help=routine]").dispatchEvent(new MouseEvent("mouseenter"))');
  check(await js('document.querySelector(".planner-help-popup").hidden'),false,'Routine type help appears on hover');
  await visit('/Drafts/Edit?kind=E&type=S','document.querySelector("#draft-name")');
- await input('#draft-name','Phone dentist');await click('[data-scheduling] summary');
+ await input('#draft-name','Phone dentist');
+ check(await js('document.querySelector("#draft-content [data-schedule]")'),null,'Creation page scheduling controls stay inside the modal');
+ await click('[data-edit-schedule]');
+ await until('document.querySelector(".entry-dialog[open] [data-schedule=repeat]")');
  await click('[data-schedule=repeat]');await click('[data-entry-bit="1"]');
+ await screenshot('schedule-modal-desktop');
+ await new Promise(resolve=>setTimeout(resolve,750));
+ check([...rows.values()].find(r=>r.kind==='E').working.schedule,undefined,'Modal edits do not autosave into the item before Save schedule');
+ await pointerClick('.entry-dialog [data-entry-close]');
+ await until('document.querySelector(".entry-dialog h2").textContent==="Discard unsaved changes?"');
+ await pointerClick('.entry-dialog [data-entry-close]');
+ await until('document.querySelector(".entry-dialog [data-entry-bit]")');
+ check(await js(`document.querySelector('[data-entry-bit="1"]').getAttribute("aria-pressed")`),'true','Keep editing preserves pending scheduling choices');
+ await pointerClick('.entry-dialog [type=submit]');
+ await until('!document.querySelector(".entry-dialog").open');
  await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');
  const single=[...rows.values()].find(r=>r.kind==='E');
  check(single.working.schedule.weekdayMask,1,'Single to-do draft retains its selected weekday');
  check(single.working.schedule.repeat,true,'Recurrence is staged before publication');
  check(await js('document.querySelector("#draft-view-saved").hidden'),true,'No redundant single to-do review');
+
+ await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ for(const route of ['/Drafts/Edit?kind=R&sourceId=1','/Drafts/Edit?kind=R&sourceId=3','/Drafts/Edit?kind=E&type=O','/Drafts/Edit?kind=E&type=R','/Drafts/Edit?kind=E&type=P','/Drafts/Edit?kind=E&type=T']){
+  await visit(route,'document.querySelector("[data-edit-schedule]")');
+  const previousSchedules=JSON.stringify([...rows.values()].map(row=>row.working.schedule));
+  check(await js('document.querySelector("#draft-content [data-schedule]")'),null,'Scheduling stays modal on '+route);
+  await pointerClick('[data-edit-schedule]');
+  await until('document.querySelector(".entry-dialog[open] [data-schedule=time]")');
+  check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'Scheduling fits the phone on '+route);
+  if(route==='/Drafts/Edit?kind=R&sourceId=1')await screenshot('schedule-modal-mobile');
+  await input('.entry-dialog [data-schedule=time]','07:45');
+  await pointerClick('.entry-dialog [data-entry-close]');
+  await until('document.querySelector(".entry-dialog h2").textContent==="Discard unsaved changes?"');
+  await pointerClick('.entry-dialog [type=submit]');
+  await until('!document.querySelector(".entry-dialog").open');
+  check(JSON.stringify([...rows.values()].map(row=>row.working.schedule)),previousSchedules,'Cancelling leaves schedules unchanged on '+route);
+ }
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
  await visit('/Drafts/Edit?kind=E&type=P','document.querySelector(".draft-add-todo")');await click('.draft-add-todo');
  await input('[data-draft-key] textarea','First');await click('.draft-add-todo');
  await input('[data-draft-key]:last-child textarea','Second');
@@ -435,7 +476,9 @@ async function run(){
  check([...rows.values()][0].working.nodes.at(-1).referenceId,4,'Nested reference is staged in the private draft');
  check(active.nodes.length,2,'Adding a linked routine leaves active content unchanged until publication');
  await pointerClick('[aria-label="Remove link Morning stretch"]');
+ await js('window.__draftClosed=new Promise(resolve=>document.querySelector("#draft-confirm").addEventListener("close",()=>resolve(true),{once:true}));true');
  await pointerClick('#draft-confirm button[value=cancel]');
+ await js('window.__draftClosed');
  check(await js('document.querySelector(".draft-linked-title").textContent'),'Morning stretch','Keep editing retains the linked routine');
  await pointerClick('[aria-label="Remove link Morning stretch"]');
  await pointerClick('#draft-confirm button[value=accept]');
@@ -521,6 +564,22 @@ async function run(){
  check(await js('document.querySelector("#draft-content > .draft-rows > article").dataset.draftKey'),secondKey,'Touch grip reorders list siblings');
  check(await js('document.querySelector(".plan-drop-line")'),null,'A touch drop clears its insertion marker');
  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
+ await visit('/Schedule','document.querySelectorAll("#calendar-grid .calendar-day").length===42&&document.querySelector(".calendar-entry-chip")');
+ const cells=await js(`[...document.querySelectorAll("#calendar-grid .calendar-day")].map(cell=>({
+  plans:cell.querySelectorAll(".routine-chip,.calendar-entry-chip").length,
+  more:cell.querySelector(".more-routines")?.textContent||"",height:cell.getBoundingClientRect().height,
+  label:cell.getAttribute("aria-label")
+ }))`);
+ check(cells.slice(0,7).map(cell=>cell.plans),[3,3,3,3,2,0,3],'Routines and other entries share three calendar slots');
+ check(cells.slice(0,4).map(cell=>cell.more),['+ 3 more plans','+ 2 more plans','+ 3 more plans','+ 2 more plans'],'One overflow count includes all hidden kinds');
+ check(cells[2].label.includes('6 plans'),true,'Accessible day labels retain the full plan count');
+ check(Math.max(...cells.map(cell=>cell.height))-Math.min(...cells.map(cell=>cell.height))<1.5,true,'Busy first week, today and bank holidays use equal-height rows');
+ await screenshot('calendar-desktop');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'The compact calendar fits a phone');
+ check(await js('document.querySelectorAll(".calendar-day .compact-count")[2].textContent'),'6 plans','Phone counts retain plans hidden by the desktop preview');
  assert.deepEqual(errors,[],'Browser runtime errors');console.log(checks+' browser checks passed across to-do choices, help, drafts, conflicts, habit history and workout removal.');
 }
 run().then(()=>browser.kill()).catch(e=>{console.error(e);browser.kill();process.exitCode=1;});

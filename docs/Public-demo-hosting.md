@@ -1,9 +1,12 @@
 # Public demo on Kyle's existing OVH server
 
-Decision recorded 2 December 2026: use **kylesplanner.co.uk** when a domain is purchased. Kyle
-currently pays approximately **£8/month for an OVH Ubuntu VPS**, believed to have 8 GB RAM.
-The budget ceiling is **£20/month total**, including the domain's annual cost spread over a year.
-The domain has not been purchased and this plan has not been applied to the running server.
+Updated 3 December 2026: **kylesplanner.co.uk** is registered and the protected demo preview
+is running. The existing OVH Ubuntu VPS has 4 vCPUs and 8 GB RAM. The budget ceiling remains
+**GBP 20/month total**, including the domain's annual cost spread over a year.
+
+The agreed next entry is normal account sign-in at `kylesplanner.co.uk`, with **Try demo**
+opening `demo.kylesplanner.co.uk`. This routing is prepared separately from the existing
+October persistent application upgrade; see [login integration](../deploy/demo/LOGIN-INTEGRATION.md).
 
 ## Recommended arrangement
 
@@ -14,12 +17,13 @@ its own seeded rows; a new server or application process is not created per visi
 
 ```mermaid
 flowchart TB
-    Visitors["Employers: kylesplanner.co.uk"] --> HTTPS["Public HTTPS router"]
-    Kyle["Kyle: existing private Tailscale access"] --> Private["Personal website and API"]
+    Visitors["Users and employers"] --> HTTPS["Public HTTPS router"]
+    Kyle["Existing Tailscale access"] --> Personal["Persistent website and API"]
     subgraph VPS["One OVH Ubuntu VPS"]
-        HTTPS --> Demo["Demo website and API"]
+        HTTPS --> Personal
+        HTTPS --> Demo["Temporary demo website and API"]
         Demo --> DemoDB["Planner_Demo database"]
-        Private --> PersonalDB["Personal planner database"]
+        Personal --> PersonalDB["Persistent planner database"]
     end
 ```
 
@@ -30,17 +34,17 @@ installations still share the VPS's availability and resources.
 
 | Address/component | Purpose | Publicly reachable? |
 | --- | --- | --- |
-| `kylesplanner.co.uk` | Employer demo entry and interactive app | Yes, over HTTPS |
+| `kylesplanner.co.uk` | Normal sign-in and a Try demo link | Planned public HTTPS entry after upgrade review |
+| `demo.kylesplanner.co.uk` | Temporary employer demo | Planned public HTTPS demo host |
 | `www.kylesplanner.co.uk` | Redirect to the main address | Yes |
 | Existing private Tailscale address | Kyle's personal planner | Existing private access |
 | Demo API | Website-to-API calls on a separate local TLS port | No |
 | Personal API | Existing personal website-to-API calls | No |
 | SQL Server | Two independent planning/account stores | No |
 
-If Kyle later wants his personal app under the same purchased domain, use a separate hostname
-such as `app.kylesplanner.co.uk`. It can remain private using VPN/private DNS and an appropriate
-certificate. The domain alone does not grant access. The current implementation uses root-relative
-routes, so a separate hostname is preferable to placing the personal app under `/app`.
+Normal and demo pages use separate hostnames because the application uses root-relative routes.
+Each host retains host-only cookies and independent login keys. The current protected preview
+can remain at the main domain until the persistent upgrade and the final routing switch pass review.
 
 ## Domain and HTTPS routing
 

@@ -504,7 +504,7 @@
 button.draft-add-card { margin:0; border-radius:1rem; min-height:var(--draft-row-height); }
 .draft-node-actions > .draft-add-card { flex:1 1 100%; }
 .draft-children { margin-top:.75rem; }
-.draft-scheduling { margin-block:1rem; }
+.draft-scheduling { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; margin-block:1rem; }
 .draft-title { font-size:1.55rem; }
 /* Nested-routine choices retain their independent identity and a single explicit action. */
 .linked-routine-search { display:flex; gap:.5rem; }

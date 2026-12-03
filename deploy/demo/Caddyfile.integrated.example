@@ -1,0 +1,29 @@
+# Replace PUBLIC_IPV4 and both REVIEW_PASSWORD_HASH placeholders for the protected preview.
+# The persistent application upgrade must pass its restored-copy rehearsal before this switch.
+http://kylesplanner.co.uk, http://www.kylesplanner.co.uk, http://demo.kylesplanner.co.uk {
+    bind PUBLIC_IPV4
+    redir https://{host}{uri} permanent
+}
+
+kylesplanner.co.uk {
+    bind PUBLIC_IPV4
+    basic_auth {
+        reviewer REVIEW_PASSWORD_HASH
+    }
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:5080
+}
+
+www.kylesplanner.co.uk {
+    bind PUBLIC_IPV4
+    redir https://kylesplanner.co.uk{uri} permanent
+}
+
+demo.kylesplanner.co.uk {
+    bind PUBLIC_IPV4
+    basic_auth {
+        reviewer REVIEW_PASSWORD_HASH
+    }
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:5081
+}

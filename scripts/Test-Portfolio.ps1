@@ -19,10 +19,12 @@ try {
         & dotnet "Tests/$name/bin/Release/net10.0/$name.dll"
         if($LASTEXITCODE -ne 0){throw "Assertion harness failed: $name"}
     }
-    & node --test 'Tests/BrowserAccountMarker.test.cjs' 'Tests/DemoActivity.test.cjs' 'Tests/CardioRecovery.test.cjs' 'Tests/WorkoutRest.test.cjs' 'Tests/PrintingModel.test.cjs'
+    & node --test 'Tests/BrowserAccountMarker.test.cjs' 'Tests/DemoActivity.test.cjs' 'Tests/CardioRecovery.test.cjs' 'Tests/WorkoutRest.test.cjs' 'Tests/PrintingModel.test.cjs' 'Tests/CalendarPreview.test.cjs'
     if($LASTEXITCODE -ne 0){throw 'Browser logic checks failed.'}
     & python 'Tests/DemoDeployment.py'
     if($LASTEXITCODE -ne 0){throw 'Demo deployment contract checks failed.'}
+    & python 'Tests/LoginPortal.py'
+    if($LASTEXITCODE -ne 0){throw 'Login portal isolation checks failed.'}
     if($Browser){
         if(-not(Test-Path -LiteralPath $Chrome -PathType Leaf)){throw 'Supply -Chrome with the installed Chrome executable.'}
         foreach($pair in @(@('DemoBrowser','tmp/demo-interface-review'),@('ApprovedChangesBrowser','tmp/portfolio-regression'))){
