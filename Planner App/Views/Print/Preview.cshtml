@@ -1,0 +1,101 @@
+@* The on-screen workspace wraps the same measured A4 pages used for printing. *@
+@model Planner_App.Models.Printing.PrintPreviewPage
+@using System.Text.Json
+@{
+    var isDay = Model.Kind == "day";
+    var batch = Model.Snapshot.ValueKind == JsonValueKind.Array;
+    var hasSnapshot = !batch || Model.Snapshot.GetArrayLength() > 0;
+    var title = isDay ? (batch ? "Print a week of Day Plans" : "Print Day Plan") : "Print selected to-dos and lists";
+    ViewData["Title"] = title;
+    ViewData["PageClass"] = "print-workspace";
+    ViewData["PrintSection"] = isDay ? "Plans" : "Todos";
+    var start = isDay ? DateOnly.Parse((batch ? Model.Snapshot[0] : Model.Snapshot).GetProperty("date").GetString()!) : default;
+    var weekStart = isDay ? start.AddDays(-(((int)start.DayOfWeek + 6) % 7)) : default;
+}
+@section Head {
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="stylesheet" href="~/css/planner-print.css" asp-append-version="true" />
+}
+<script id="print-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(Model, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+<header class="print-controls print-workspace-header">
+    <a id="print-back" class="back-link" href="@Model.BackUrl">&larr; @(isDay ? "Day Plan" : "To-dos")</a>
+    <div class="print-toolbar">
+        <h1>@title</h1>
+        <div class="print-toolbar-actions">
+            <button id="print-refresh" class="btn btn-outline-secondary" type="button" disabled="@(!hasSnapshot)">Refresh preview</button>
+            <button id="print-button" class="btn btn-primary" type="button" disabled>Print / Save as PDF</button>
+        </div>
+    </div>
+</header>
+<div class="print-workbench">
+    <div class="print-controls print-sidebar">
+        @if (!isDay)
+        {
+            <partial name="_TodoSelection" model="Model" />
+        }
+        <details class="print-panel print-options-panel" id="print-options-panel" open>
+            <summary class="print-panel-title">Print options</summary>
+            @if (isDay)
+            {
+                <form id="print-date-form" method="get" asp-action="@(batch ? "Prepare" : "Day")">
+                    @if (batch) { <input type="hidden" name="kind" value="day" /> }
+                    <input type="hidden" name="returnUrl" value="@Model.BackUrl" />
+                    <label for="print-date">@(batch ? "First day of the week" : "Day")</label>
+                    <input id="print-date" class="form-control" type="date" name="date" value="@start.ToString("yyyy-MM-dd")"
+                           min="1900-01-01" max="@(batch ? "9999-12-25" : null)" required />
+                    <button id="print-date-update" class="btn btn-outline-secondary" type="submit" hidden>Update preview</button>
+                </form>
+            }
+            <div class="print-options">
+                @if (!isDay)
+                {
+                    <label for="print-size">Card size</label>
+                    <select id="print-size" class="form-select">
+                        <option value="small">Small · 90 × 80 mm</option>
+                        <option value="standard" selected>Standard · 90 × 130 mm</option>
+                        <option value="tall">Tall · 90 × 260 mm</option>
+                    </select>
+                    <div class="print-card-options">
+                        <div><label for="print-copies">Copies of each set</label><input id="print-copies" class="form-control" type="number" min="1" max="10" step="1" value="1" required /></div>
+                        <div><label for="print-notes">Notes on final card</label><select id="print-notes" class="form-select"><option value="0">None</option><option value="3">3 ruled lines</option><option value="6">6 ruled lines</option></select></div>
+                    </div>
+                    <label class="print-check-option"><input id="print-guides" class="form-check-input" type="checkbox" checked /> Cutting guides</label>
+                }
+                <label class="print-check-option"><input id="print-completed" class="form-check-input" type="checkbox" checked="@isDay" /> Include completed</label>
+                @if (!isDay)
+                {
+                    <label class="print-check-option"><input id="print-duplex" class="form-check-input" type="checkbox" /> Pair front and back</label>
+                    <p id="print-duplex-help" class="print-instructions" hidden>In your printer settings, select two-sided printing and flip on the long edge. Print one test sheet to check alignment.</p>
+                }
+                else if (batch)
+                {
+                    <label class="print-check-option"><input id="print-separate" class="form-check-input" type="checkbox" /> Start each day on a new page</label>
+                }
+            </div>
+            @if (isDay && !batch)
+            {
+                <a id="print-selection" asp-action="Batch" asp-route-kind="day" asp-route-date="@weekStart.ToString("yyyy-MM-dd")" asp-route-returnUrl="@Model.BackUrl">Print a week of Day Plans</a>
+            }
+        </details>
+    </div>
+    <section id="print-proof" class="print-proof" aria-labelledby="print-proof-title" tabindex="-1">
+        <header class="print-controls print-proof-header">
+            <div>
+                <h2 id="print-proof-title">A4 preview</h2>
+                <p id="print-status" role="status" aria-live="polite">@(hasSnapshot ? "Preparing saved content." : "")</p>
+            </div>
+            @if (!isDay) { <a class="print-mobile-link" href="#print-choose">Back to selection</a> }
+        </header>
+        <p id="print-error" class="print-controls print-notice" role="alert" hidden></p>
+        <p id="print-placeholder" class="print-controls print-notice" role="status" hidden="@hasSnapshot">Choose items and select Update preview to see your cards.</p>
+        <div id="print-pages" aria-label="Printable pages"></div>
+        <p class="print-controls print-instructions print-paper-help">Use A4, 100% / Actual size, and turn off browser headers and footers.</p>
+    </section>
+</div>
+<div id="print-measure" aria-hidden="true"></div>
+<noscript class="print-controls">Enable JavaScript to prepare and paginate this printout.</noscript>
+@section Scripts {
+    <script src="~/js/planner-print-model.js" asp-append-version="true"></script>
+    <script src="~/js/planner-print.js" asp-append-version="true"></script>
+    @if (!isDay) { <script src="~/js/planner-print-batch.js" asp-append-version="true"></script> }
+}

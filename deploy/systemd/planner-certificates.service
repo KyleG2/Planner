@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew Planner internal TLS certificates when due
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/planner/current/ops/planner_server.py renew-certificates
+UMask=0077

@@ -1,0 +1,33 @@
+[Unit]
+Description=Planner website (private Tailscale frontend)
+After=network-online.target planner-api.service
+Wants=network-online.target planner-api.service
+
+[Service]
+User=planner-web
+Group=planner-web
+SupplementaryGroups=planner-keys
+WorkingDirectory=/opt/planner/current/web
+ExecStart=/usr/bin/dotnet "/opt/planner/current/web/Planner App.dll"
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=PLANNER_CONFIG_FILE=/etc/planner/web.json
+Environment=DOTNET_NOLOGO=1
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Restart=always
+RestartSec=5
+TimeoutStopSec=45
+UMask=0007
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/planner/keys
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

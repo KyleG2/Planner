@@ -1,0 +1,19 @@
+<!--
+Planner App/Planner App.csproj
+MVC website: Razor views, browser assets and HTTP API clients. References shared Identity but calls
+planning operations through HTTP rather than referencing the API host.
+-->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Planner_App</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Planner.Identity\Planner.Identity.csproj" />
+  </ItemGroup>
+
+</Project>

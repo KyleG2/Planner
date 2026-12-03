@@ -1,0 +1,23 @@
+# REVIEW TEMPLATE. Replace PUBLIC_IPV4 with the VPS public IP after domain/release approval.
+# Keep this public route separate from the existing private Tailscale listener.
+# Declare HTTP explicitly: the automatic redirect listener otherwise binds all interfaces.
+http://kylesplanner.co.uk, http://www.kylesplanner.co.uk {
+    bind PUBLIC_IPV4
+    redir https://kylesplanner.co.uk{uri} permanent
+}
+
+kylesplanner.co.uk {
+    bind PUBLIC_IPV4
+    # Keep the review site behind this gate until Kyle approves public employer access.
+    # Generate the hash interactively with: caddy hash-password
+    basic_auth {
+        reviewer REVIEW_PASSWORD_HASH
+    }
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:5081
+}
+
+www.kylesplanner.co.uk {
+    bind PUBLIC_IPV4
+    redir https://kylesplanner.co.uk{uri} permanent
+}

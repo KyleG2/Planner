@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+PlannerDb/PlannerDb.sqlproj
+SQL Server schema/procedure/security build project, compiled with Visual Studio MSBuild and SSDT.
+Publishing applies desired schema; data-preserving upgrades and account setup are explicit scripts,
+not web-host startup.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <Name>PlannerDb</Name>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectVersion>4.1</ProjectVersion>
+    <ProjectGuid>{cb71eff9-8e11-4ef7-bd02-af3ec2e2b26c}</ProjectGuid>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP>
+    <OutputType>Database</OutputType>
+    <RootPath>
+    </RootPath>
+    <RootNamespace>PlannerDb</RootNamespace>
+    <AssemblyName>PlannerDb</AssemblyName>
+    <ModelCollation>1033, CI</ModelCollation>
+    <DefaultFileStructure>BySchemaAndSchemaType</DefaultFileStructure>
+    <DeployToDatabase>True</DeployToDatabase>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <TargetLanguage>CS</TargetLanguage>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <SqlServerVerification>False</SqlServerVerification>
+    <IncludeCompositeObjects>True</IncludeCompositeObjects>
+    <TargetDatabaseSet>True</TargetDatabaseSet>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <OutputPath>bin\Release\</OutputPath>
+    <BuildScriptName>$(MSBuildProjectName).sql</BuildScriptName>
+    <TreatWarningsAsErrors>False</TreatWarningsAsErrors>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <DefineDebug>false</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <OutputPath>bin\Debug\</OutputPath>
+    <BuildScriptName>$(MSBuildProjectName).sql</BuildScriptName>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <DefineDebug>true</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">11.0</VisualStudioVersion>
+    <!-- Default to the v11.0 targets path if the targets file for the current VS version is not found -->
+    <SSDTExists Condition="Exists('$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets')">True</SSDTExists>
+    <VisualStudioVersion Condition="'$(SSDTExists)' == ''">11.0</VisualStudioVersion>
+  </PropertyGroup>
+  <Import Condition="'$(SQLDBExtensionsRefPath)' != ''" Project="$(SQLDBExtensionsRefPath)\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
+  <Import Condition="'$(SQLDBExtensionsRefPath)' == ''" Project="$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
+  <ItemGroup>
+    <Build Include="Tables\DemoSessions.sql" />
+    <Build Include="Security\Permissions\DemoApplication.sql" />
+    <Build Include="Stored Procedures\Internal\SeedDemoOwner.sql" />
+    <Build Include="Stored Procedures\Internal\PurgeDemoOwner.sql" />
+    <Build Include="Stored Procedures\Internal\SetDemoContext.sql" />
+    <Build Include="Stored Procedures\Plans\StartDemo.sql" />
+    <Build Include="Stored Procedures\Internal\DemoSession.sql" />
+    <Build Include="Stored Procedures\Plans\CleanupDemo.sql" />
+    <None Include="Scripts\UpgradeApprovedChanges.ps1" />
+    <Build Include="Stored Procedures\Drafts\LockPlanningGraph.sql" />
+    <Build Include="Stored Procedures\Drafts\EditorDraftSource.sql" />
+    <Build Include="Stored Procedures\Drafts\EditorDraft.sql" />
+    <Build Include="Stored Procedures\Drafts\CommitStructuralDraft.sql" />
+    <Build Include="Security\EditorDraftOwnerPolicy.sql" />
+    <Build Include="Tables\EditorDrafts.sql" />
+    <Build Include="Tables\PlanHistoryProgress.sql" />
+    <Build Include="Tables\RetiredPlanSources.sql" />
+    <Build Include="Stored Procedures\Plans\RecordHistoricalProgress.sql" />
+    <Build Include="Stored Procedures\Plans\ArchivePlanSource.sql" />
+    <Build Include="Tables\DailyPlanHistory.sql" />
+    <Build Include="Tables\PlannedWorkoutSessions.sql" />
+    <Build Include="Tables\PermanentListDates.sql" />
+    <Build Include="Tables\AppointmentTransfers.sql" />
+    <Build Include="Security\PlanHistoryOwnerPolicy.sql" />
+    <Build Include="Stored Procedures\Plans\PlanFeatures.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Migrations\20261119-RoutineIntervals.sql" />
+    <None Include="Scripts\UpgradeRepeatPatterns.ps1" />
+    <Build Include="Tables\PlanTimings.sql" />
+    <Build Include="Tables\PlanCompletions.sql" />
+    <Build Include="Stored Procedures\Plans\GetPlanState.sql" />
+    <Build Include="Stored Procedures\Plans\SavePlanTiming.sql" />
+    <Build Include="Stored Procedures\Plans\CheckPlanItem.sql" />
+    <Build Include="Stored Procedures\Plans\OpenPlanWorkout.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Scripts\SetupLocalAccounts.ps1" />
+    <None Include="Tests\OwnerIsolation.sql" />
+    <None Include="Tests\CompareAccountUpgrade.ps1" />
+    <None Include="Tests\RestoreAccountsFixture.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Tables\HabitBooks.sql" />
+    <Build Include="Tables\HabitRecords.sql" />
+    <Build Include="Tables\EntryOutcomes.sql" />
+    <Build Include="Indexes\UX_HabitBooks_Month.sql" />
+    <Build Include="Stored Procedures\Habits\HabitState.sql" />
+    <Build Include="Stored Procedures\Habits\SaveHabitBook.sql" />
+    <Build Include="Stored Procedures\Habits\SetHabitRecord.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Tables\CardioSessions.sql" />
+    <Build Include="Stored Procedures\Workouts\CardioSession.sql" />
+    <Build Include="Stored Procedures\Workouts\SearchCardio.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Security\OwnerPredicate.sql" />
+    <Build Include="Security\OwnerPolicy.sql" />
+    <Build Include="Stored Procedures\Internal\ProvisionOwner.sql" />
+    <None Include="Scripts\UpgradeAccounts.ps1" />
+    <None Include="Scripts\OwnershipMigration.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Properties" />
+    <Folder Include="Schemas" />
+    <Folder Include="Tables" />
+    <Folder Include="Indexes" />
+    <Folder Include="Stored Procedures" />
+    <Folder Include="Stored Procedures\Routines" />
+    <Folder Include="Stored Procedures\Containers" />
+    <Folder Include="Stored Procedures\Steps" />
+    <Folder Include="Stored Procedures\RoutineItems" />
+    <Folder Include="Stored Procedures\ContainerItems" />
+    <Folder Include="Stored Procedures\GymRoutineItems" />
+    <Folder Include="Stored Procedures\Internal" />
+    <Folder Include="Types" />
+    <Folder Include="Security" />
+    <Folder Include="Security\Roles" />
+    <Folder Include="Security\Permissions" />
+    <Folder Include="Scripts" />
+    <Folder Include="Tests" />
+    <Folder Include="Stored Procedures\Schedule\" />
+    <Folder Include="Stored Procedures\Plans\" />
+    <Folder Include="Stored Procedures\Habits\" />
+    <Folder Include="Stored Procedures\Workouts\" />
+    <Folder Include="Functions\" />
+    <Folder Include="Stored Procedures\Entries\" />
+    <Folder Include="Migrations\" />
+    <Folder Include="Stored Procedures\Drafts\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Schemas\Planning.sql" />
+    <Build Include="Schemas\PlanningInternal.sql" />
+    <Build Include="Tables\PlannerSettings.sql" />
+    <Build Include="Tables\CalendarDayOverrides.sql" />
+    <Build Include="Tables\BankHolidays.sql" />
+    <Build Include="Tables\BankHolidaySync.sql" />
+    <Build Include="Tables\RoutineSchedules.sql" />
+    <Build Include="Tables\RoutineDateOverrides.sql" />
+    <Build Include="Types\CalendarDateChanges.sql" />
+    <Build Include="Types\BankHolidayList.sql" />
+    <Build Include="Stored Procedures\Schedule\GetScheduleData.sql" />
+    <Build Include="Stored Procedures\Schedule\ApplyScheduleEdit.sql" />
+    <Build Include="Stored Procedures\Schedule\ReplaceBankHolidays.sql" />
+    <Build Include="Tables\Exercises.sql" />
+    <Build Include="Tables\Workouts.sql" />
+    <Build Include="Tables\WorkoutItems.sql" />
+    <Build Include="Tables\WorkoutSets.sql" />
+    <Build Include="Types\WorkoutItemList.sql" />
+    <Build Include="Types\WorkoutSetList.sql" />
+    <Build Include="Types\IdList.sql" />
+    <Build Include="Stored Procedures\Internal\ResolveExercise.sql" />
+    <Build Include="Stored Procedures\Internal\TrimWorkout.sql" />
+    <Build Include="Stored Procedures\Workouts\CreateExercise.sql" />
+    <Build Include="Stored Procedures\Workouts\CreateWorkout.sql" />
+    <Build Include="Stored Procedures\Workouts\GetWorkout.sql" />
+    <Build Include="Stored Procedures\Workouts\SaveWorkout.sql" />
+    <Build Include="Stored Procedures\Workouts\DeleteWorkout.sql" />
+    <Build Include="Stored Procedures\Workouts\GetWorkoutOptions.sql" />
+    <Build Include="Stored Procedures\Workouts\SearchWorkouts.sql" />
+    <Build Include="Stored Procedures\Workouts\GetWorkoutHistory.sql" />
+    <Build Include="Indexes\IX_Workouts_CreatedOnUtc.sql" />
+    <Build Include="Indexes\IX_WorkoutItems_Exercise.sql" />
+    <Build Include="Tables\RoutineTypes.sql" />
+    <Build Include="Tables\Routines.sql" />
+    <Build Include="Tables\Containers.sql" />
+    <Build Include="Tables\Steps.sql" />
+    <Build Include="Tables\RoutineItems.sql" />
+    <Build Include="Tables\ContainerItems.sql" />
+    <Build Include="Tables\GymRoutineItems.sql" />
+    <Build Include="Types\ItemPositionList.sql" />
+    <Build Include="Indexes\IX_Routines_TypeId.sql" />
+    <Build Include="Indexes\IX_RoutineItems_ParentRoutineId_Position.sql" />
+    <Build Include="Indexes\IX_ContainerItems_ParentContainerId_Position.sql" />
+    <Build Include="Indexes\IX_GymRoutineItems_RoutineId_Position.sql" />
+    <Build Include="Indexes\UX_RoutineItems_ContainerId.sql" />
+    <Build Include="Indexes\UX_RoutineItems_StepId.sql" />
+    <Build Include="Indexes\UX_ContainerItems_ContainerId.sql" />
+    <Build Include="Indexes\UX_ContainerItems_StepId.sql" />
+    <Build Include="Indexes\UX_RoutineItems_ParentRoutineId_ReferencedRoutineId.sql" />
+    <Build Include="Indexes\UX_ContainerItems_ParentContainerId_ReferencedRoutineId.sql" />
+    <Build Include="Indexes\IX_RoutineItems_ReferencedRoutineId.sql" />
+    <Build Include="Indexes\IX_ContainerItems_ReferencedRoutineId.sql" />
+    <Build Include="Stored Procedures\Internal\AcquireGraphMutationLock.sql" />
+    <Build Include="Stored Procedures\Internal\ResolveOwningRoutineId.sql" />
+    <Build Include="Stored Procedures\Internal\AssertGeneralItemParent.sql" />
+    <Build Include="Stored Procedures\Internal\AssertPlacementDoesNotCreateCycle.sql" />
+    <Build Include="Stored Procedures\Routines\CreateRoutine.sql" />
+    <Build Include="Stored Procedures\Routines\UpdateRoutine.sql" />
+    <Build Include="Stored Procedures\Routines\ApplyRoutineEdit.sql" />
+    <Build Include="Stored Procedures\Routines\SearchRoutines.sql" />
+    <Build Include="Stored Procedures\Routines\GetRoutineById.sql" />
+    <Build Include="Stored Procedures\Routines\DeleteRoutine.sql" />
+    <Build Include="Stored Procedures\Containers\CreateContainer.sql" />
+    <Build Include="Stored Procedures\Containers\UpdateContainer.sql" />
+    <Build Include="Stored Procedures\Containers\MoveContainer.sql" />
+    <Build Include="Stored Procedures\Containers\CopyContainer.sql" />
+    <Build Include="Stored Procedures\Containers\DeleteContainer.sql" />
+    <Build Include="Stored Procedures\Steps\CreateStep.sql" />
+    <Build Include="Stored Procedures\Steps\UpdateStep.sql" />
+    <Build Include="Stored Procedures\Steps\MoveStep.sql" />
+    <Build Include="Stored Procedures\Steps\CopyStep.sql" />
+    <Build Include="Stored Procedures\Steps\DeleteStep.sql" />
+    <Build Include="Stored Procedures\RoutineItems\AddRoutineReference.sql" />
+    <Build Include="Stored Procedures\RoutineItems\MoveRoutineReference.sql" />
+    <Build Include="Stored Procedures\RoutineItems\DeleteRoutineReference.sql" />
+    <Build Include="Stored Procedures\RoutineItems\ReorderRoutineItems.sql" />
+    <Build Include="Stored Procedures\ContainerItems\ReorderContainerItems.sql" />
+    <Build Include="Stored Procedures\GymRoutineItems\CreateGymRoutineItem.sql" />
+    <Build Include="Stored Procedures\GymRoutineItems\UpdateGymRoutineItem.sql" />
+    <Build Include="Stored Procedures\GymRoutineItems\DeleteGymRoutineItem.sql" />
+    <Build Include="Stored Procedures\GymRoutineItems\ReorderGymRoutineItems.sql" />
+    <Build Include="Security\Roles\PlannerApplication.sql" />
+    <Build Include="Security\Permissions\PlannerApplication.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <PreDeploy Include="Scripts\PreDeployment.sql" />
+    <PostDeploy Include="Scripts\PostDeployment.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Tables\PlannerEntries.sql" />
+    <Build Include="Tables\PlannerEntryItems.sql" />
+    <Build Include="Tables\PlannerEntryProgress.sql" />
+    <Build Include="Tables\PlannerEntryTimes.sql" />
+    <Build Include="Tables\PlannerEntryDates.sql" />
+    <Build Include="Functions\AssignmentMatches.sql" />
+    <Build Include="Stored Procedures\Plans\ReadAssignment.sql" />
+    <Build Include="Stored Procedures\Plans\SaveAssignment.sql" />
+    <Build Include="Functions\EntryOccursOn.sql" />
+    <Build Include="Functions\LatestEntryOccurrence.sql" />
+    <Build Include="Stored Procedures\Entries\GetPlannerData.sql" />
+    <Build Include="Stored Procedures\Entries\SavePlannerEntry.sql" />
+    <Build Include="Stored Procedures\Entries\ApplyPlannerEntryAction.sql" />
+    <None Include="Scripts\UpgradePlanningEntries.ps1" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Tests\SmokeTest.sql" />
+    <None Include="Tests\ScheduleSmokeTest.sql" />
+    <None Include="Tests\WorkoutSmokeTest.sql" />
+    <None Include="Tests\WorkoutRestSmokeTest.sql" />
+    <None Include="Migrations\20261011-WorkoutRest.sql" />
+    <None Include="Migrations\20261011-DayPlan.sql" />
+    <None Include="Scripts\UpgradeDayPlan.ps1" />
+    <None Include="Scripts\UpgradeWorkoutRest.ps1" />
+    <None Include="Tests\PlanningEntriesSmokeTest.sql" />
+    <None Include="Tests\ScheduleRefinementsSmokeTest.sql" />
+    <None Include="Tests\ComparePlanningUpgrade.ps1" />
+    <None Include="Scripts\UpgradeRoutineEditor.ps1" />
+    <None Include="Scripts\UpgradeSchedule.ps1" />
+    <None Include="Scripts\UpgradeWorkouts.ps1" />
+  </ItemGroup>
+</Project>

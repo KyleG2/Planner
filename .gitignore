@@ -1,0 +1,41 @@
+# Build output and machine-specific IDE state
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.pubxml
+*.pubxml.user
+*.sqlproj.user
+*.jfm
+
+# Generated local review, release and test material
+/tmp/
+/output/
+/deploy/artifacts/
+/Tests/artifacts/
+**/__pycache__/
+*.pyc
+*.log
+
+# Private configuration, databases, backups and credentials
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+*.private.json
+*.publish.xml
+*.bak
+*.bacpac
+*.mdf
+*.ldf
+*.age
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+secrets.json
+planner-recovery-key.txt

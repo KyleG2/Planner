@@ -1,0 +1,8 @@
+@*
+Planner App/Views/Workouts/Unavailable.cshtml
+Workout load failure page selected by WorkoutsController when the options or log snapshot cannot be
+retrieved.
+*@
+@{ ViewData["Title"]="Workouts unavailable"; }
+<h1>Unable to load workouts</h1><p class="alert alert-warning">@ViewData["Error"]</p>
+<a class="btn btn-primary" href="">Reload</a><a class="btn btn-outline-secondary ms-2" asp-controller="Home" asp-action="Index">Home</a>

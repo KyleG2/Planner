@@ -1,0 +1,8 @@
+@*
+Planner App/Views/Schedule/Unavailable.cshtml
+Calendar load failure page selected by ScheduleController while retaining the API status and user-
+facing explanation.
+*@
+@{ ViewData["Title"] = "Schedule unavailable"; }
+<h1>Unable to load this page</h1><p class="alert alert-warning">@ViewData["Error"]</p>
+<a class="btn btn-primary" href="">Reload</a><a class="btn btn-outline-secondary ms-2" asp-controller="Home" asp-action="Index">Home</a>

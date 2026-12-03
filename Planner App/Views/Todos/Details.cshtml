@@ -1,0 +1,18 @@
+@*
+Planner App/Views/Todos/Details.cshtml
+To-do occurrence/template shell with serialized entry state. todos.js renders date-specific checks
+and locks while PlannerEntries handles definition forms and confirmed actions.
+*@
+@model System.Text.Json.JsonElement
+@{ ViewData["Title"] = Model.GetProperty("entry").GetProperty("title").GetString(); }
+<section id="todos-app" data-mode="details">
+    @Html.AntiForgeryToken()
+    @* Keep occurrence/template state and both concurrency versions together for the shared entry commands. *@
+    <script type="application/json" id="todos-data">@Html.Raw(Model.GetRawText())</script>
+    <div class="details-toolbar"><a class="back-link" href="@ViewData["Back"]">&larr; Back</a><div class="page-actions"><div class="edit-mode-control"><span class="mode-badge" id="todo-mode">View mode</span><button type="button" class="icon-button edit-toggle" id="todo-edit" aria-label="Edit to-do" aria-pressed="false"><partial name="_EditToggleIcons" /></button></div><div id="todo-options" class="dropdown"><button class="icon-button root-menu-trigger" type="button" data-bs-toggle="dropdown" aria-label="To-do options" aria-expanded="false">&hellip;</button><ul class="dropdown-menu dropdown-menu-end"><li><button class="dropdown-item" id="todo-rename" type="button">Rename</button></li><li><button class="dropdown-item" id="todo-schedule-link" type="button" hidden>Schedule a link</button></li><li><button class="dropdown-item text-danger delete-action" id="todo-retire" type="button">Retire to-do…</button></li></ul></div><button class="btn btn-outline-secondary page-print" id="todo-print" type="button">Print</button></div></div>
+    <div id="entry-error" class="alert alert-danger mt-3" role="alert" hidden></div>
+    <p id="todo-status" role="status" class="text-muted small"></p>
+    <div id="todo-details"></div>
+    <noscript><p class="alert alert-info">Enable JavaScript to view and complete to-dos.</p></noscript>
+</section>
+@section Scripts { <script src="~/js/planner-entries.js" asp-append-version="true"></script><script src="~/js/plan-timing.js" asp-append-version="true"></script><script src="~/js/plan-inline.js" asp-append-version="true"></script><script src="~/js/todos.js" asp-append-version="true"></script> }

@@ -1,0 +1,150 @@
+@*
+Planner App/Views/Shared/_Layout.cshtml
+Shared page frame, account-dependent navigation and ordered CSS/script includes. The body owner
+marker lets site.js clear private browser drafts after an account change.
+*@
+@{
+    var section=ViewContext.RouteData.Values["controller"]?.ToString();
+    if (section=="Cardio") section="Workouts";
+    if (section=="Drafts") section=Context.Request.Query["kind"]=="R"?"Routines":"Todos";
+    if (section=="Print") section=ViewData["PrintSection"]?.ToString();
+    string? Current(string name)=>section==name?"location":null;
+    var DemoOptions = Context.RequestServices.GetService(typeof(Planner.Identity.Demos.DemoOptions)) as Planner.Identity.Demos.DemoOptions ?? new();
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#244e39" />
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <link rel="icon" href="~/icons/planner.svg" type="image/svg+xml" />
+    <title>@ViewData["Title"] - Planner</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    @* Cascade order: shared foundations, feature/scoped/touch rules, semantic colours, then journal finishes. *@
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/routine-editor.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/schedule.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/workouts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/planner-entries.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/habits.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Planner App.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/mobile.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/day-plan.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/semantic-roles.css" asp-append-version="true" />
+    @* Shared journal finishes load last; semantic task/event/status colours stay in their feature rules. *@
+    <link rel="stylesheet" href="~/css/garden-theme.css" asp-append-version="true" />
+    @if(DemoOptions.Enabled)
+    { <link rel="stylesheet" href="~/css/demo.css" asp-append-version="true" /> }
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="@ViewData["PageClass"]" data-planner-owner="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value" data-planner-demo="@(Planner.Identity.Demos.DemoTicket.IsDemo(User) ? "true" : "false")" data-planner-reauth="@(ViewData["PlannerReauth"] is true ? "true" : "false")">
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-light planner-navbar" aria-label="Main navigation">
+            <div class="container">
+                <a class="navbar-brand" aria-current="@Current("Home")" asp-area="" asp-controller="Home" asp-action="Index">@await Html.PartialAsync("_PlannerIcon", "leaf") <span>Planner</span></a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#planner-navigation" aria-controls="planner-navigation"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div id="planner-navigation" class="navbar-collapse collapse justify-content-between">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                    <ul class="navbar-nav flex-grow-1 align-items-lg-center">
+                        <li class="nav-item"><a class="nav-link" aria-current="@Current("Plans")" asp-controller="Plans" asp-action="Day">Day Plan</a></li>
+                        <li class="nav-item"><a class="nav-link" aria-current="@Current("Schedule")" asp-controller="Schedule" asp-action="Index">Schedule</a></li>
+                        <li class="nav-item"><a class="nav-link" aria-current="@Current("Habits")" asp-controller="Habits" asp-action="Log">Habit Tracking</a></li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" aria-current="@Current("Routines")"
+                               href="#"
+                               role="button"
+                               data-bs-toggle="dropdown"
+                               aria-expanded="false">
+                                Routines
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li>
+                                    <a class="dropdown-item" asp-controller="Routines" asp-action="Create">Create</a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item"
+                                       asp-controller="Routines"
+                                       asp-action="Search">Search</a>
+                                </li>
+                            </ul>
+                        </li>
+                        <li class="nav-item dropdown" id="todos-nav"><button aria-current="@Current("Todos")" class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">To-dos</button><ul class="dropdown-menu"><li><a class="dropdown-item" asp-controller="Todos" asp-action="Create">Create</a></li><li><a class="dropdown-item" asp-controller="Todos" asp-action="Search">Search</a></li></ul></li>
+                        <li class="nav-item dropdown" id="workouts-nav"><button aria-current="@Current("Workouts")" class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Workouts</button><ul class="dropdown-menu"><li><a class="dropdown-item" asp-controller="Workouts" asp-action="Log">Log</a></li><li><a class="dropdown-item" asp-controller="Workouts" asp-action="Previous">Training history &amp; progress</a></li></ul></li>
+                        <li class="nav-item ms-lg-auto">
+                            <a aria-current="@Current("Settings")" class="nav-link settings-cog d-flex align-items-center"
+                                asp-controller="Settings" asp-action="Index"
+                                aria-label="Settings" title="Settings">
+                                <span class="settings-icon d-none d-lg-flex">@await Html.PartialAsync("_PlannerIcon", "settings")</span>
+                                <span class="settings-label d-lg-none">Settings</span>
+                            </a>
+                        </li>
+                        @if(!Planner.Identity.Demos.DemoTicket.IsDemo(User))
+                        {
+                        <li class="nav-item">
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="signout-form ms-lg-3">
+                                <button class="btn btn-sm btn-outline-secondary signout-button" type="submit">Sign out</button>
+                            </form>
+                        </li>
+                        }
+                    </ul>
+                    }
+                </div>
+            </div>
+        </nav>
+    </header>
+    @if (Context.Items[Planner.Identity.Demos.DemoTicket.ContextKey] is Planner.Identity.Demos.DemoSession demo)
+    {
+        <aside class="container mt-3 d-print-none" aria-label="Demo session">
+            <div class="demo-session-bar" data-state="active">
+                <div class="demo-session-message">
+                    <strong class="demo-badge">Demo</strong>
+                    <span id="demo-session-status" role="status" data-ends-at="@demo.EndsAtUtc.ToString("O")">Your changes are temporary. @DemoOptions.IdleMinutes minutes without activity; @DemoOptions.LifetimeMinutes minutes maximum.</span>
+                </div>
+                <div class="demo-session-actions">
+                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Demo" asp-action="Restart">Restart demo...</a>
+                    <form asp-controller="Demo" asp-action="End" method="post" data-demo-submit data-busy-label="Ending demo...">
+                        <button class="btn btn-sm btn-outline-secondary" type="submit">End demo</button>
+                    </form>
+                    @if (!string.IsNullOrEmpty(DemoOptions.SourceUrl))
+                    { <a href="@DemoOptions.SourceUrl" target="_blank" rel="noopener noreferrer">View source</a> }
+                </div>
+            </div>
+        </aside>
+    }
+    <div id="planner-connectivity" class="planner-connectivity" role="status" hidden>You’re offline. Reconnect to save changes; keep this page open until it confirms they are saved.</div>
+    <div class="container page-shell">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container">
+            &copy; 2026 Planner
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @* Shared helpers and owner-change cleanup must load before each page's feature scripts. *@
+    <script src="~/js/decimal-steppers.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @if(DemoOptions.Enabled)
+    { <script src="~/js/demo-interface.js" asp-append-version="true"></script> }
+    @if (Planner.Identity.Demos.DemoTicket.IsDemo(User))
+    { <script src="~/js/demo-session.js" asp-append-version="true"></script> }
+    <script src="~/js/planner-help.js" asp-append-version="true"></script>
+    <script src="~/js/habit-timeline.js" asp-append-version="true"></script>
+    <script src="~/js/assignment-schedule.js" asp-append-version="true"></script>
+    <script src="~/js/plan-actions.js" asp-append-version="true"></script>
+    <script src="~/js/routine-navigation.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+

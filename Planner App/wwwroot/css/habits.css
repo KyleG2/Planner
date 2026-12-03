@@ -1,0 +1,401 @@
+/* Monthly habit grid, template library and automatic-condition editor used by habits.js. Single-day habit cards and shared touch targets are defined in mobile.css. */
+
+/* Tracker layout actions and the empty-tracker prompt. */
+.habit-controls {
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:1rem;
+    margin:.6rem 0;
+    min-height:44px;
+    flex-wrap:wrap;
+}
+.habit-empty {
+    text-align:center;
+    border:1px dashed #bbcdd9;
+    border-radius:1rem;
+    margin-top:2rem;
+    padding:3rem 1rem;
+    background:#f7fafc;
+}
+/* The monthly habit table grows above compact kind-specific minimums and scrolls only below its compact minimum. */
+.habit-grid-scroll {
+    overflow-x:auto;
+    padding:0 6px 12px;
+}
+.habit-grid {
+    table-layout:auto;
+    border-collapse:separate;
+    border-spacing:0;
+    width:100%;
+    margin-top:1rem;
+}
+.habit-grid caption {
+    caption-side:top;
+    padding:0;
+    color:#526479;
+}
+.habit-grid th.habit-day-heading {
+    width:40px;
+    text-align:center;
+    vertical-align:bottom;
+    padding-bottom:6px;
+    border-right:1px solid #dbe3eb;
+    font-size:.8rem;
+}
+.habit-grid thead th.habit-column {
+    position:relative;
+    height:76px;
+    vertical-align:bottom;
+    padding:0;
+    font-weight:600;
+}
+/* Habit headings wrap fully within their columns and retain kind metadata and edit feedback. */
+.habit-heading {
+    width:100%;
+    height:100%;
+    min-height:76px;
+    padding:6px 4px;
+    background:#f0f5f9;
+    border:1px solid #d7e2eb;
+    border-radius:5px 5px 0 0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    color:#273c51;
+    font-size:.78rem;
+    line-height:1.15;
+    overflow-wrap:anywhere;
+}
+.habit-heading > span {
+    max-width:100%;
+}
+button.habit-heading:hover {
+    background:#e3effa;
+    border-color:#578cbe;
+}
+.habit-heading small {
+    display:block;
+    color:#667b8d;
+    margin-top:4px;
+    font-weight:400;
+    font-size:.68rem;
+}
+/* Day labels and row/cell borders in the monthly grid. */
+.habit-grid tbody th {
+    text-align:center;
+    color:#6b7a89;
+    font-size:.8rem;
+    font-weight:500;
+    border-bottom:1px solid #dbe3eb;
+    border-right:1px solid #dbe3eb;
+}
+.habit-grid td {
+    border-bottom:1px solid #dbe3eb;
+    border-right:1px solid #dbe3eb;
+    height:30px;
+    padding:0;
+    position:relative;
+    text-align:center;
+    background:#fff;
+}
+.habit-grid tbody tr:first-child th,
+.habit-grid tbody tr:first-child td {
+    border-top:1px solid #dbe3eb;
+}
+.habit-grid tbody td:nth-child(2) {
+    border-left:0;
+}
+.habit-grid .habit-today th {
+    font-weight:700;
+    color:#156a9b;
+}
+.habit-grid .habit-today td {
+    background:#f6fbfe;
+}
+/* Shared habit value buttons, focus/selection boundary and muted correction-locked cells. */
+.habit-cell {
+    width:100%;
+    height:29px;
+    border:0;
+    background:transparent;
+    color:#243b52;
+    font-variant-numeric:tabular-nums;
+    font-size:.9rem;
+    padding:2px;
+}
+button.habit-cell:hover {
+    background:#eaf2f8;
+}
+.habit-cell:focus-visible,.habit-grid td.cell-selected {
+    outline:2px solid #377eb6;
+    outline-offset:-2px;
+    z-index:1;
+}
+.habit-cell.habit-locked {
+    cursor:default;
+    color:#89949f;
+    background:#f2f4f6;
+}
+/* Green success and red failure values, also reused by the floating choice menu. */
+.habit-cell.habit-success,.habit-choice.habit-success {
+    color:#258253;
+    font-size:1.2rem;
+    font-weight:700;
+}
+.habit-cell.habit-failure,.habit-choice.habit-failure {
+    color:#bd424f;
+    font-size:1.25rem;
+    font-weight:700;
+}
+/* Number/time inline editor fills the selected cell and retains its focus outline. */
+.habit-cell-input {
+    display:block;
+    width:100%;
+    min-width:0;
+    height:29px;
+    border:0;
+    outline:2px solid #377eb6;
+    outline-offset:-2px;
+    padding:3px 7px;
+    text-align:center;
+    background:#fff;
+}
+/* Viewport-positioned tick/cross/dash menu above the tracker. */
+.habit-cell-menu {
+    position:fixed;
+    z-index:1100;
+    display:flex;
+    gap:4px;
+    background:#fff;
+    padding:5px;
+    border:1px solid #c9d8e6;
+    box-shadow:0 5px 20px #173b5628;
+    border-radius:7px;
+}
+.habit-choice {
+    width:34px;
+    height:34px;
+    border:1px solid #c8d2db;
+    border-radius:4px;
+    background:#fff;
+    font-size:1.2rem;
+    color:#7a8793;
+}
+.habit-choice:hover {
+    background:#edf4fa;
+}
+/* Habit editor dialog width, footer actions and condition rows. */
+.habit-dialog {
+    max-width:760px;
+    width:calc(100% - 2rem);
+}
+.habit-dialog h2 {
+    font-size:1.4rem;
+}
+.habit-dialog footer {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:.6rem;
+    margin-top:1.5rem;
+}
+.habit-automation-choice {
+    display:flex;
+    align-items:baseline;
+    gap:.5rem;
+}
+.habit-automation-choice > input {
+    flex:none;
+    align-self:flex-start;
+}
+.habit-automation-choice > span {
+    display:inline-flex;
+    align-items:baseline;
+    gap:.35rem;
+}
+.habit-automation-choice .planner-help {
+    flex:none;
+    margin:0;
+}
+/* Automatic-condition editor: row label/remove control above wrapping dependency fields. */
+.habit-rule {
+    border:1px solid #dde5ed;
+    border-radius:8px;
+    padding:12px;
+    margin:.7rem 0;
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:.7rem;
+}
+.habit-rule-fields {
+    grid-column:1/-1;
+    display:flex;
+    gap:.5rem;
+    flex-wrap:wrap;
+}
+.habit-rule-fields .form-select {
+    flex:2;
+    min-width:140px;
+}
+.habit-rule-fields .form-control {
+    flex:1;
+    min-width:115px;
+}
+/* Tracker result legend and shared success/failure colours. */
+.habit-legend {
+    display:flex;
+    flex-wrap:wrap;
+    gap:1.2rem;
+    font-size:.8rem;
+    margin:1rem 0;
+}
+.habit-success {
+    color:#258253;
+}
+.habit-failure {
+    color:#bd424f;
+}
+/* Editable template title looks like a heading until hovered or focused. */
+.habit-template-title {
+    display:block;
+    width:100%;
+    min-width:280px;
+    max-width:650px;
+    font-size:2.2rem;
+    font-weight:700;
+    color:#243b52;
+    border:1px solid transparent;
+    background:transparent;
+    border-radius:6px;
+    padding:0 .25rem;
+}
+.habit-template-title:hover {
+    background:#eaf2f8;
+}
+.habit-template-title:focus {
+    border-color:#377eb6;
+    outline:0;
+}
+/* Template-library cards, hover feedback and title/count text. */
+.habit-template-card {
+    display:block;
+    padding:1.2rem;
+    text-decoration:none;
+    color:#25424b;
+    background:#f0f7f6;
+    border-left-color:#428e82;
+}
+.habit-template-card:hover {
+    border-color:#428e82;
+    background:#e9f4f1;
+    color:#183f37;
+}
+.habit-template-card h2 {
+    font-size:1.3rem;
+    overflow-wrap:anywhere;
+}
+.habit-template-card small {
+    color:#5f7873;
+}
+/* Phone tracker layout: smaller template title, wrapping controls and compact dialog/toolbars. */
+@media(max-width:600px) {
+    .habit-grid-scroll {
+        padding-right:24px;
+    }
+    .habit-template-title {
+        min-width:0;
+        font-size:1.7rem;
+    }
+    .habit-controls > div {
+        width:100%;
+    }
+    .habit-dialog {
+        padding:1.2rem;
+    }
+}
+/* Reserve status/navigation/control height so loading and save messages do not jump the surrounding layout. */
+#habit-status {
+    min-height:1.5rem;
+}
+.habit-navigation {
+    min-height:86px;
+    display:flex;
+    align-items:center;
+}
+.habit-navigation > div {
+    width:100%;
+}
+.habit-controls > div {
+    min-height:44px;
+}
+#habit-view-controls {
+    min-height:44px;
+    margin:.5rem 0;
+}
+/* Keep view switching and layout actions together; nested control margins are reset here. */
+.habit-layout-toolbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:.5rem;
+    min-height:44px;
+    margin:.5rem 0;
+}
+.habit-layout-toolbar .habit-controls {
+    margin:0;
+    min-height:0;
+}
+.habit-layout-toolbar .habit-controls > div {
+    width:auto;
+    min-height:0;
+}
+.habit-layout-toolbar #habit-view-controls {
+    margin:0;
+}
+.habit-layout-toolbar .edit-mode-control { margin-inline-start:auto; }
+/* The icon's accessible label/pressed state still announces the mode on a narrow phone, while
+   the redundant badge yields room so both view choices and the edit control share one row. */
+@media(max-width:420px) {
+    .habit-layout-toolbar .mode-badge { display:none; }
+}
+/* Phone tracker layout: smaller template title, wrapping controls and compact dialog/toolbars. */
+@media(max-width:600px) {
+    .habit-layout-toolbar .btn {
+        padding-left:.6rem;
+        padding-right:.6rem;
+        white-space:nowrap;
+    }
+}
+
+/* Text labels make frozen and future grid rows distinguishable without hover or colour. */
+.habit-day-state {
+    display:block;
+    font-size:.6rem;
+    line-height:1.2;
+}
+.habit-date-state {
+    margin:.5rem 0;
+    color:var(--planner-muted);
+}
+
+/* Compact native HH:mm editor keeps its clock control without the former wide side padding. */
+.habit-cell-input[type="time"] {
+    padding:2px;
+    font-size:.8rem;
+}
+
+html:has(#habit-app) { scrollbar-gutter:stable; }
+.habit-grid-scroll { max-width:100%; min-width:0; }
+/* A numeric edit overlays its cell so the table never has to size itself from the field. */
+.habit-grid .habit-cell-input[inputmode="decimal"] {
+    position:absolute;
+    inset:0;
+    height:100%;
+    box-sizing:border-box;
+    padding-inline:3px;
+    font-variant-numeric:tabular-nums;
+}
+.habit-not-tracked { color:var(--planner-muted); }

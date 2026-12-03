@@ -1,0 +1,38 @@
+name: Build and checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  application:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and execute assertion/browser checks
+        shell: pwsh
+        run: ./scripts/Test-Portfolio.ps1 -Browser
+      - name: Build SQL schema with SSDT
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $targets = & $vswhere -latest -products '*' -find 'MSBuild/Microsoft/VisualStudio/v*/SSDT/Microsoft.Data.Tools.Schema.SqlTasks.targets' | Select-Object -First 1
+          if (-not $targets) { throw 'Install SQL Server Data Tools with SQL 170 support on this runner. SQL validation has not run.' }
+          $msbuild = & $vswhere -latest -products '*' -find 'MSBuild/Current/Bin/MSBuild.exe' | Select-Object -First 1
+          & $msbuild PlannerDb/PlannerDb.sqlproj /m:1 /nologo /p:Configuration=Release /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw 'SQL schema build failed.' }
+    # No deployment, SSH credentials or database passwords are used by this workflow.

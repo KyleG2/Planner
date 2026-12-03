@@ -1,0 +1,7 @@
+@*
+Planner App/Views/Todos/Unavailable.cshtml
+To-do load failure page. TodosController supplies an HTTP status and explanation when the entry API
+cannot provide the page data.
+*@
+@{ ViewData["Title"] = "To-do unavailable"; }
+<h1>This to-do could not be opened</h1><p class="alert alert-warning">@ViewData["Error"]</p><a class="btn btn-primary" asp-action="Search">Search to-dos</a><a class="btn btn-outline-secondary ms-2" asp-controller="Home" asp-action="Index">Home</a>

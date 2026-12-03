@@ -1,0 +1,44 @@
+@*
+Planner App/Views/Routines/_RoutineContent.cshtml
+Routine details fragment replaced after successful editor commands. The version and placement data
+attributes form the contract consumed by routine-editor.js.
+*@
+@model Planner_App.Models.Routines.RoutineDetailsViewModel
+@* Replace this whole fragment after acknowledgement so its rowversion and placement attributes stay in sync. *@
+<article id="routine-content" data-version="@Model.Data.Version" data-routine-id="@Model.Data.Routine.Id" data-type="@Model.Data.Routine.TypeCode">
+    <header class="routine-heading">
+        <div>
+            <p class="eyebrow">@Model.Data.Routine.TypeCode routine</p>
+            <h1 data-editable="routine" data-label="Routine name" tabindex="-1">@Model.Data.Routine.Name</h1>
+            <p class="text-muted routine-date">@(Model.Data.Routine.ModifiedOnUtc.HasValue ? "Last modified" : "Created"): @((Model.Data.Routine.ModifiedOnUtc ?? Model.Data.Routine.CreatedOnUtc).ToString("yyyy-MM-dd"))</p>
+        </div>
+        <button type="button" class="icon-button item-menu-trigger root-menu-trigger" data-root-menu aria-label="Routine options" aria-haspopup="menu" aria-expanded="false">&hellip;</button>
+    </header>
+    <div class="item-list" data-parent="" data-parent-name="@Model.Data.Routine.Name">
+        @if (Model.IsGym)
+        {
+            @foreach (var item in Model.Data.GymItems.OrderBy(item => item.Position))
+            {
+                <article class="routine-item exercise-item" data-item-id="@item.Id" data-content-id="@item.Id" data-kind="Exercise" data-text="@item.Exercise" data-weight="@item.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-sets="@item.Sets" data-rest="@item.RestAfterSets">
+                    <button type="button" class="icon-button item-menu-trigger edit-only" aria-label="Options for @item.Exercise" aria-haspopup="menu" aria-expanded="false">&hellip;</button>
+                    <span class="item-kind">Exercise</span><h2 class="exercise-name" data-editable="exercise" tabindex="-1">@item.Exercise</h2>
+                    <dl class="exercise-stats"><div><dt>Weight</dt><dd>@item.Weight.ToString("0.##") kg</dd></div><div><dt>Sets</dt><dd>@item.Sets</dd></div><div><dt>Rest</dt><dd>@(item.RestAfterSets / 60):@((item.RestAfterSets % 60).ToString("00"))</dd></div></dl>
+                </article>
+            }
+        }
+        else
+        {
+            @foreach (var item in Model.Items)
+            {
+                <partial name="_RoutineItem" model="item" />
+            }
+        }
+        @if (Model.IsGym ? Model.Data.GymItems.Count == 0 : Model.Data.RoutineItems.Count == 0)
+        {
+            <div class="empty-state routine-empty-state">
+                <h2>@(Model.IsGym ? "Ready for your first exercise." : "Ready for your first routine item.")</h2>
+                <button type="button" class="btn btn-primary" data-edit-routine-empty>Edit routine</button>
+            </div>
+        }
+    </div>
+</article>

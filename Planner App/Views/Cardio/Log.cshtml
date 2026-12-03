@@ -1,0 +1,43 @@
+@*
+Planner App/Views/Cardio/Log.cshtml
+Cardio log/start shell. cardio.js fetches session state and mounts versioned measurement autosave;
+workouts.css supplies the shared strength/cardio presentation.
+*@
+@{ ViewData["Title"] = "Log cardio"; }
+<section id="cardio-app" data-mode="log" data-id="@ViewData["Id"]">
+    @Html.AntiForgeryToken()
+    <div class="details-toolbar"><a class="back-link" href="@ViewData["BackUrl"]">&larr; @ViewData["BackLabel"]</a><div class="dropdown" id="cardio-menu" hidden><button class="icon-button" type="button" data-bs-toggle="dropdown" aria-label="Session options">&hellip;</button><ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item" id="cardio-rename">Rename session</button></li><li><hr class="dropdown-divider"></li><li><button type="button" class="dropdown-item text-danger delete-action" id="cardio-delete">Delete session</button></li></ul></div></div>
+    @if (ViewData["Id"] is null) { <partial name="_WorkoutKind" /> }
+    <h1 id="cardio-heading">Log a cardio session</h1>
+    <div id="cardio-error" class="alert alert-danger" role="alert" hidden></div>
+    <form id="cardio-start" class="cardio-panel" hidden="@(ViewData["Id"] is not null)">
+        <label for="start-activity" class="form-label">Activity</label><input id="start-activity" class="form-control" list="cardio-activities" maxlength="75" placeholder="Choose or enter an activity" required />
+        <button class="btn btn-primary" type="submit">Start session</button>
+        <p id="cardio-start-status" class="text-muted mt-2 mb-0" role="status" hidden></p>
+    </form>
+    <form id="cardio-fields" class="cardio-panel" hidden>
+        <p id="cardio-date" class="text-muted"></p><div class="row g-3">
+            <input id="cardio-title" type="hidden" />
+            <div class="col-md-6"><label for="cardio-activity" class="form-label">Activity</label><input id="cardio-activity" class="form-control" list="cardio-activities" maxlength="75" required /></div>
+            <div class="col-md-4"><label for="cardio-started" class="form-label">Started</label><input id="cardio-started" type="time" class="form-control" required /></div>
+            <div class="col-md-4"><label for="cardio-minutes" class="form-label">Duration</label><div class="input-group"><input id="cardio-minutes" type="number" min="0" max="1440" step="1" class="form-control" aria-label="Minutes" /><span class="input-group-text">min</span><input id="cardio-seconds" type="number" min="0" max="59" step="1" class="form-control" aria-label="Seconds" /><span class="input-group-text">sec</span></div></div>
+            <div class="col-md-4"><label for="cardio-distance" class="form-label">Distance <span class="text-muted">(optional)</span></label><div class="input-group cardio-distance-control"><button type="button" class="btn btn-outline-secondary" data-distance-step="-1" aria-label="Decrease distance by 0.1 kilometres">&minus;</button><input id="cardio-distance" type="number" min="0" max="99999.999" step="0.001" inputmode="decimal" class="form-control" /><button type="button" class="btn btn-outline-secondary" data-distance-step="1" aria-label="Increase distance by 0.1 kilometres">+</button><span class="input-group-text">km</span></div></div>
+            <div class="col-12"><label for="cardio-notes" class="form-label">Notes <span class="text-muted">(optional)</span></label><textarea id="cardio-notes" class="form-control" maxlength="500" rows="2"></textarea></div>
+        </div>
+        <p id="cardio-pace" class="mt-3 mb-0 text-muted"></p><p id="cardio-status" class="mt-3" role="status"></p><p id="cardio-lock" class="small text-muted mb-0"></p>
+        <button id="cardio-save-recovered" class="btn btn-primary mt-2" type="submit" hidden>Save recovered inputs</button>
+    </form>
+    <section id="cardio-recovery" class="cardio-panel" aria-labelledby="cardio-recovery-heading" hidden>
+        <h2 id="cardio-recovery-heading" class="h5">Unconfirmed inputs</h2>
+        <label for="cardio-recovered-values" class="form-label">Your recovery copy from this tab</label>
+        <textarea id="cardio-recovered-values" class="form-control" rows="7" readonly></textarea>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <button id="cardio-use-draft" class="btn btn-primary" type="button">Use these inputs</button>
+            <button id="cardio-discard" class="btn btn-danger" type="button">Discard changes</button>
+        </div>
+    </section>
+    <datalist id="cardio-activities"><option value="Running"></option><option value="Swimming"></option><option value="Cycling"></option><option value="Rowing"></option><option value="Walking"></option><option value="Elliptical"></option></datalist>
+    <dialog id="cardio-confirm" class="planner-dialog"><h2 class="h4">Delete this cardio session?</h2><p>This permanently removes the session and its recorded distance and duration.</p><div class="d-flex justify-content-end gap-2"><button class="btn btn-secondary" type="button" data-cancel>Cancel</button><button class="btn btn-danger" type="button" data-confirm>Delete session</button></div></dialog>
+    <noscript><p>Enable JavaScript to log cardio.</p></noscript>
+</section>
+@section Scripts { <script src="~/js/planner-entries.js" asp-append-version="true"></script><script src="~/js/cardio.js" asp-append-version="true"></script> }

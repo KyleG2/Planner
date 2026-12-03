@@ -1,0 +1,441 @@
+/* Shared responsive and touch overrides loaded after the main feature styles and before day-plan.css by _Layout.cshtml. These rules also define habit Day view; keep wide data grids scrolling within their panels. */
+
+/* Sticky offline/connection banner remains visible above page content. */
+.planner-connectivity {
+    position:sticky;
+    top:0;
+    z-index:1040;
+    padding:.8rem 1rem;
+    color:#63470f;
+    background:#fff0c5;
+    border-bottom:1px solid #ddc988;
+}
+/* Habit Grid/Day switch and selected-state button treatment. */
+.habit-view-controls,.habit-day-navigation {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:.5rem;
+    margin:1rem 0;
+}
+.habit-view-controls .btn[aria-pressed=true] {
+    background:var(--planner-green);
+    color:white;
+    border-color:var(--planner-green);
+}
+/* Constrain the date picker so navigation controls can share a narrow row. */
+.habit-day-navigation label {
+    flex:0 1 auto;
+    min-width:0;
+    margin:0;
+}
+.habit-day-navigation input {
+    max-width:16rem;
+    width:100%;
+}
+/* Single-day habit cards auto-fit the available width and wrap long habit names. */
+.habit-day-list {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+    gap:.75rem;
+}
+.habit-day-card {
+    border:1px solid var(--planner-border);
+    border-radius:.75rem;
+    padding:1rem;
+    background:white;
+    min-width:0;
+}
+.habit-day-card h2 {
+    font-size:1.1rem;
+    margin:0 0 .35rem;
+    overflow-wrap:anywhere;
+}
+.habit-day-title {
+    padding:0;
+    border:0;
+    background:transparent;
+    text-align:left;
+    font:inherit;
+    color:var(--planner-green-dark);
+    text-decoration:underline dotted;
+}
+.habit-day-card > p {
+    color:var(--planner-muted);
+    font-size:.85rem;
+}
+/* Day-view value editors use larger touch targets than the dense monthly table. */
+.habit-day-card [data-cell-habit] {
+    border:1px solid var(--planner-border);
+    border-radius:.4rem;
+    overflow:hidden;
+}
+.habit-day-card .habit-cell,.habit-day-card .habit-cell-input {
+    min-height:48px;
+    height:48px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+.habit-day-card .habit-cell-input {
+    display:block;
+}
+.habit-day-card .cell-selected {
+    outline:2px solid #377eb6;
+}
+/* Remove monthly-table overflow padding while showing cards in Day view. */
+.habit-day-grid {
+    overflow:visible;
+    padding:0;
+    margin-right:0;
+}
+/* Coarse-pointer devices: larger hit areas and 16px form text improve touch use and avoid small-input zoom. */
+@media (pointer:coarse) {
+    .btn,.icon-button,.planner-menu button,.dropdown-item,.remove-scheduled,.settings-cog,.habit-choice {
+        min-height:44px;
+    }
+    .icon-button,.remove-scheduled,.habit-choice {
+        min-width:44px;
+    }
+    input.form-control,select.form-select,textarea.form-control,.habit-cell-input {
+        font-size:16px;
+    }
+    .form-check {
+        min-height:44px;
+        display:flex;
+        align-items:center;
+        gap:.5rem;
+    }
+    .form-check-input {
+        width:1.25rem;
+        height:1.25rem;
+        flex-shrink:0;
+    }
+    .routine-item > .item-menu-trigger,.workout-exercise .workout-item-menu {
+        opacity:1;
+    }
+    .is-editing [data-editable] {
+        background:#f0f6ee;
+    }
+    .habit-cell,.habit-cell-input {
+        min-height:44px;
+        height:44px;
+    }
+}
+
+@media (min-width:992px) {
+    /* Form is a block containing an inline button, which adds descender space.
+       Flex removes it so the button sits on the centre line. */
+    #planner-navigation .signout-form {
+        display: flex;
+        align-items: center;
+        margin: 0 0 0 1rem;
+    }
+
+    #planner-navigation .signout-button {
+        margin: 0;
+    }
+}
+
+/* Collapsed tablet navigation: full-height links and in-flow dropdown menus. */
+@media (max-width:991px) {
+    #planner-navigation {
+        padding: .5rem 0;
+    }
+
+        /* Every row: same height, text vertically centred, same left edge */
+        #planner-navigation .nav-link,
+        #planner-navigation .signout-button {
+            display: flex;
+            align-items: center;
+            min-height: 44px;
+            padding: .5rem 0;
+            text-align: left;
+        }
+
+        #planner-navigation .signout-form {
+            display: block;
+            margin: 0 !important; /* beats Bootstrap's ms-* utilities if any apply */
+        }
+
+        /* Sign out button styled as a plain row */
+        #planner-navigation .signout-button {
+            width: 100%;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            color: #212529;
+            font-size: inherit;
+        }
+
+        #planner-navigation .dropdown-menu {
+            margin: 0 0 .5rem;
+            box-shadow: none;
+            background: #f5f8f4;
+        }
+}
+/* Phone layout: safe-area padding, stacked fields, reachable dialog actions and locally scrolling history grids. */
+@media (max-width:600px) {
+    .page-shell {
+        padding-top:1.25rem;
+        padding-left:max(12px,env(safe-area-inset-left));
+        padding-right:max(12px,env(safe-area-inset-right));
+        padding-bottom:max(3rem,env(safe-area-inset-bottom));
+    }
+    .details-toolbar {
+        flex-wrap:wrap;
+        gap:.8rem;
+    }
+    .edit-toolbar {
+        margin-left:auto;
+    }
+    .routine-heading,.workout-heading {
+        gap:.5rem;
+    }
+    .routine-heading h1,.workout-heading h1 {
+        font-size:1.75rem;
+    }
+    .routine-grid {
+        grid-template-columns:1fr;
+    }
+    .routine-card,.todo-check-list,.todo-completed,.day-entry-card {
+        padding:1rem;
+    }
+    .container-item {
+        padding:.65rem .4rem .65rem .6rem;
+    }
+    .container-item > .item-list {
+        gap:.6rem;
+    }
+    .step-text,.container-name,.exercise-name {
+        padding-right:2.5rem;
+    }
+    .month-navigation {
+        display:grid;
+        grid-template-columns:44px minmax(0,1fr) 44px;
+        width:100%;
+    }
+    .month-navigation form {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) 4.5rem;
+        gap:.35rem;
+        min-width:0;
+    }
+    .month-navigation form > .btn {
+        grid-column:1/-1;
+    }
+    .month-navigation .form-select,.month-navigation .form-control {
+        min-width:0;
+        width:100%;
+    }
+    .month-navigation > .btn {
+        align-self:start;
+    }
+    .schedule-toolbar > div {
+        flex-wrap:wrap;
+    }
+    .schedule-toolbar .btn {
+        white-space:normal;
+    }
+    .weekday-picker {
+        gap:.25rem;
+    }
+    .weekday-choice {
+        width:calc((100% - 1.5rem)/7);
+        min-width:34px;
+        max-width:44px;
+        height:44px;
+    }
+    .entry-recurrence,.entry-interval {
+        padding:.8rem;
+    }
+    .entry-week-time {
+        grid-template-columns:2.4rem minmax(0,1fr);
+    }
+    .entry-week-time > div:last-child {
+        grid-column:2;
+    }
+    .planner-dialog {
+        width:calc(100vw - 1rem);
+        max-width:none;
+        max-height:calc(100dvh - 1rem);
+        padding:1rem;
+        border-radius:.8rem;
+    }
+    .planner-dialog .dialog-actions,.planner-dialog footer {
+        position:sticky;
+        bottom:-1rem;
+        background:white;
+        border-top:1px solid var(--planner-border);
+        padding:.75rem 0 max(.75rem,env(safe-area-inset-bottom));
+        z-index:2;
+    }
+    .dialog-actions > .btn,.habit-dialog footer > .btn {
+        flex:1 1 auto;
+    }
+    .modal-dialog {
+        margin:.5rem;
+    }
+    #schedule-modal .modal-body {
+        max-height:calc(100dvh - 13rem);
+    }
+    .entry-manager-list {
+        max-height:none;
+    }
+    .habit-rule-fields > * {
+        flex-basis:100%!important;
+    }
+    .habit-controls > div {
+        flex-wrap:wrap;
+    }
+    .habit-day-navigation {
+        flex-wrap:nowrap;
+    }
+    .habit-day-navigation input {
+        min-width:0;
+    }
+    .habit-day-navigation label {
+        flex:1;
+    }
+    .habit-day-navigation .btn {
+        padding-left:.6rem;
+        padding-right:.6rem;
+    }
+    .habit-controls .btn {
+        flex:1;
+    }
+    .habit-grid-scroll {
+        margin-right:0;
+        padding-right:8px;
+    }
+    .workout-exercise {
+        padding:.8rem;
+    }
+    .workout-set-table th,.workout-set-table td {
+        padding:.2rem;
+    }
+    .workout-set-table input {
+        padding:.35rem .1rem;
+        min-height:44px;
+    }
+    .workout-history-scroll {
+        max-width:100%;
+        overscroll-behavior-x:contain;
+    }
+    .planner-toast {
+        top:max(.5rem,env(safe-area-inset-top));
+        gap:1rem;
+    }
+    .planner-toast .btn-close {
+        min-width:32px;
+        min-height:32px;
+    }
+}
+/* Shared date headers: title first, then previous / date picker / next, followed by shortcuts.
+   Keeping DOM and visual order together also keeps keyboard navigation predictable. */
+.planner-date-header {
+    align-items:center;
+    gap:1rem;
+}
+.planner-date-header > :first-child {
+    flex:1 1 0;
+    min-width:0;
+}
+.planner-date-header h1 {
+    margin-bottom:0;
+    overflow-wrap:break-word;
+}
+.planner-date-header .habit-navigation {
+    min-height:0;
+    display:block;
+}
+.planner-date-header .planner-date-controls,
+.planner-date-header .planner-date-controls form,
+.planner-date-header .date-secondary-controls {
+    display:flex;
+    align-items:center;
+    flex-wrap:nowrap;
+    gap:.4rem;
+    margin:0;
+}
+.planner-date-header .planner-date-controls {
+    flex:0 0 auto;
+    justify-content:flex-end;
+    width:auto;
+}
+.planner-date-header .planner-date-controls .btn {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:44px;
+    white-space:nowrap;
+}
+.planner-date-header .planner-date-controls .form-select {
+    width:8.5rem;
+    min-width:0;
+}
+.planner-date-header .planner-date-controls input[type=number] {
+    width:5rem;
+    min-width:0;
+}
+.planner-date-header .planner-date-controls input[type=date] {
+    width:9.5rem;
+    min-width:0;
+}
+.planner-date-header .planner-date-controls label:not(.visually-hidden) {
+    margin:0;
+    min-width:0;
+}
+@media (max-width:991px) {
+    .planner-date-header {
+        flex-direction:column;
+        align-items:stretch;
+    }
+    .planner-date-header .planner-date-controls {
+        justify-content:flex-start;
+    }
+}
+@media (max-width:600px) {
+    .planner-date-header .planner-date-controls {
+        display:grid;
+        grid-template-columns:44px minmax(0,1fr) 44px;
+        width:100%;
+        gap:.35rem;
+    }
+    .planner-date-header .planner-date-controls form {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) 4rem auto;
+        gap:.25rem;
+        min-width:0;
+    }
+    .planner-date-header .planner-date-controls form:has(input[type=date]) {
+        grid-template-columns:minmax(0,1fr) auto;
+    }
+    .planner-date-header .planner-date-controls form > .btn {
+        grid-column:auto;
+        padding-left:.45rem;
+        padding-right:.45rem;
+    }
+    .planner-date-header .planner-date-controls .form-control,
+    .planner-date-header .planner-date-controls .form-select,
+    .planner-date-header .planner-date-controls input[type=date] {
+        width:100%;
+        max-width:100%;
+        padding-left:.35rem;
+        padding-right:.25rem;
+    }
+    .planner-date-header .planner-date-controls > .btn {
+        align-self:stretch;
+    }
+    .planner-date-header .date-secondary-controls {
+        grid-column:1 / -1;
+        justify-content:center;
+    }
+}
+/* Respect reduced-motion preferences by removing animated or translated feedback. */
+@media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after {
+        scroll-behavior:auto!important;
+        transition:none!important;
+    }
+}

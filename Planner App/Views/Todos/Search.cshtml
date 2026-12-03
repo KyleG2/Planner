@@ -1,0 +1,27 @@
+@*
+Planner App/Views/Todos/Search.cshtml
+To-do library filters and initial entry-search JSON. todos.js submits explicit searches and builds
+cards using the shared entry type/status presentation.
+*@
+@model System.Text.Json.JsonElement
+@{ ViewData["Title"] = "To-dos"; }
+<section id="todos-app" data-mode="search">
+    @Html.AntiForgeryToken()
+    <script type="application/json" id="todos-data">@Html.Raw(Model.GetRawText())</script>
+    <div class="workout-history-heading"><div><h1>Search To-dos</h1></div><a class="btn btn-primary" asp-action="Create">Create a to-do</a></div>
+    <p><a asp-controller="Print" asp-action="Batch" asp-route-kind="todo" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Print selected to-dos and lists</a></p>
+    <div id="entry-error" class="alert alert-danger" role="alert" hidden></div>
+    <details class="search-panel" open><summary>Search filters</summary><form id="todo-search-form" class="row g-3">
+        <div class="col-md-6"><label for="todo-search-name" class="form-label">Name or to-do</label><input id="todo-search-name" name="name" class="form-control" maxlength="150"></div>
+        <div class="col-md-6"><label for="todo-search-type" class="form-label">Type</label><select id="todo-search-type" name="type" class="form-select"><option value="">All to-dos</option><option value="single">Single to-do</option><option value="list">To-do list</option><option value="permanent">Permanent list</option></select></div>
+        <div class="col-md-4"><label for="todo-date-mode" class="form-label">Date filter</label><select id="todo-date-mode" class="form-select"><option value="single">A date</option><option value="range">A date range</option></select></div>
+        <div class="col-md-4"><label for="todo-search-start" class="form-label" id="todo-date-label">Date</label><input id="todo-search-start" name="start" type="date" class="form-control"></div>
+        <div class="col-md-4" id="todo-end-field" hidden><label for="todo-search-end" class="form-label">End date</label><input id="todo-search-end" name="end" type="date" class="form-control" disabled></div>
+        <div class="col-md-4"><label for="todo-search-sort" class="form-label">Sort by</label><select id="todo-search-sort" name="sort" class="form-select"><option value="modified">Last modified</option><option value="name">Name A–Z</option><option value="nameDesc">Name Z–A</option></select></div>
+        <div class="col-12"><label class="form-check"><input type="checkbox" id="todo-search-active" class="form-check-input" checked><span class="form-check-label">Active</span></label></div>
+        <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Search</button><a class="btn btn-outline-secondary" asp-action="Search">Clear filters</a></div>
+    </form></details>
+    <p id="todo-search-status" class="text-muted mt-4" role="status"></p><div id="todo-search-results" class="routine-grid"></div><nav id="todo-search-pages" aria-label="To-do search pages"></nav>
+    <noscript><p class="alert alert-info">Enable JavaScript to search to-dos.</p></noscript>
+</section>
+@section Scripts { <script src="~/js/planner-entries.js" asp-append-version="true"></script><script src="~/js/todos.js" asp-append-version="true"></script> }

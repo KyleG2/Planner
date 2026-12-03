@@ -1,0 +1,14 @@
+@*
+Planner App/Views/Cardio/Previous.cshtml
+Cardio history shell and filters populated by cardio.js through MVC Cardio/Search. Reuses the
+workout-kind switch and workout history styling.
+*@
+@{ ViewData["Title"] = "Training history & progress"; }
+<section id="cardio-app" data-mode="history">
+    <div class="workout-history-heading"><div><h1>Training history & progress</h1></div><a class="btn btn-primary" asp-action="Log" data-cardio-start>Log cardio</a></div>
+    <div id="cardio-error" class="alert alert-danger" role="alert" hidden></div>
+    <details class="search-panel" open><summary>Search filters</summary>
+<partial name="_WorkoutKind" /><form id="cardio-filter" class="history-filter"><div><label for="cardio-filter-activity" class="form-label">Activity</label><select id="cardio-filter-activity" class="form-select"><option value="">All cardio activities</option></select></div><button class="btn btn-primary" type="submit">View sessions</button></form></details>
+    <p id="cardio-history-status" class="text-muted my-3" role="status"></p><div id="cardio-results"></div><nav id="cardio-pages" aria-label="Cardio history pages"></nav>
+</section>
+@section Scripts { <script src="~/js/cardio.js" asp-append-version="true"></script> }

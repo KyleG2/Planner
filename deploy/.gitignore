@@ -1,0 +1,8 @@
+artifacts/
+__pycache__/
+*.bak
+*.age
+*.pem
+*.key
+*.pfx
+*.private.json

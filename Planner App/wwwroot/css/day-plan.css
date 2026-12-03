@@ -1,0 +1,308 @@
+/* Plans/Day action cards and the Times & order tree shared with routine/to-do editing. plan-timing.js controls drag classes, the drop marker and read-only reference nodes. */
+
+/* Planned and untimed daily actions occupy two flexible columns; the completed section spans both. */
+.day-plan-panels {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:1rem;
+    align-items:start
+}
+/* A single pending group spans the page; two groups retain their labels and columns. */
+.day-plan-panels.has-single-pending-panel > .day-plan-panel:not(.plan-completed) {
+    grid-column:1/-1
+}
+.day-plan-panels.has-single-pending-panel > .day-plan-panel:not(.plan-completed) .plan-panel-items {
+    grid-template-columns:repeat(2,minmax(0,1fr))
+}
+/* Collapsible daily-plan panel frame, summary label and internal card spacing. */
+.day-plan-panel {
+    border:1px solid #d9e2e2;
+    border-radius:12px;
+    padding:1rem;
+    min-width:0
+}
+.day-plan-panel>summary {
+    font-size:1.2rem;
+    font-weight:650;
+    cursor:pointer
+}
+.day-plan-panel>summary span {
+    color:#667976;
+    font-size:.9rem
+}
+.plan-panel-items {
+    display:grid;
+    gap:.5rem;
+    margin-top:.75rem
+}
+/* Completed actions span the page and use two internal columns on wide screens. */
+.plan-completed {
+    grid-column:1/-1
+}
+.plan-completed .plan-panel-items {
+    grid-template-columns:repeat(2,minmax(0,1fr))
+}
+/* Daily action card frame and base routine/workout accent; todo/task/event modifiers set their own surfaces. */
+.plan-card {
+    display:flex;
+    align-items:start;
+    gap:.5rem;
+    padding:.65rem;
+    border:1px solid #c9d8df;
+    border-left:5px solid #447eaa;
+    border-radius:8px;
+    min-width:0;
+    background:#f3f8fc
+}
+.plan-type-todo {
+    border-left-color:#308b64;
+    background:#f1faf5
+}
+.plan-type-task {
+    border-left-color:#a6802c;
+    background:#fff9e9
+}
+.plan-type-event {
+    border-left-color:#9a6baf;
+    background:#faf4fc
+}
+/* Card text can shrink and wrap while the check target retains its width. */
+.plan-card-content {
+    min-width:0;
+    flex:1
+}
+.plan-card-link {
+    display:inline-flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:.35rem;
+    max-width:100%;
+    color:inherit;
+    text-decoration:none;
+    background:transparent;
+    border:0;
+    padding:0;
+    text-align:left;
+    overflow-wrap:anywhere
+}
+.plan-card-action { color:var(--planner-green-dark); font-size:.85rem; }
+.plan-card-link:focus-visible { outline:2px solid var(--planner-green); outline-offset:3px; border-radius:.2rem; }
+.plan-card-link:hover {
+    color:#146d70;
+    text-decoration:underline
+}
+/* Time and inactive-state metadata, followed by the routine/container path. */
+.plan-card-meta {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:1rem;
+    font-size:.75rem;
+    color:#566977;
+    margin-bottom:.4rem
+}
+.plan-card-meta time {
+    font-weight:700;
+    white-space:nowrap
+}
+.plan-card-path {
+    display:block;
+    font-size:.75rem;
+    color:#6b787c;
+    margin-top:.4rem;
+    overflow-wrap:anywhere
+}
+/* Completion indicator and the muted/struck-through completed-card state. */
+.plan-card-check {
+    width:1.2rem;
+    flex-shrink:0
+}
+.plan-card.is-complete {
+    opacity:.65
+}
+.plan-card.is-complete strong {
+    text-decoration:line-through
+}
+/* Times & order dialog, its scrollable tree and nested node rows. */
+.plan-timing-dialog {
+    max-width:850px;
+    width:calc(100% - 24px)
+}
+.plan-time-tree {
+    max-height:65vh;
+    overflow:auto;
+    padding:4px
+}
+.plan-time-node {
+    min-width:0
+}
+.plan-time-row {
+    display:flex;
+    gap:.6rem;
+    align-items:center;
+    border:1px solid #dce5e5;
+    border-radius:8px;
+    padding:.65rem;
+    margin-bottom:.5rem;
+    background:#fff
+}
+.plan-drag-content {
+    flex:1;
+    min-width:0;
+    overflow-wrap:anywhere
+}
+.plan-drag-content small {
+    display:block;
+    color:#667976;
+    font-size:.75rem
+}
+/* Indent and connect nested timing groups without changing the editable sibling order. */
+.plan-time-children {
+    margin-left:1rem;
+    border-left:2px solid #dce5e5;
+    padding-left:.6rem
+}
+/* Separate day offset and clock inputs; movement buttons stay grouped beside them. */
+.plan-time-controls {
+    display:flex;
+    gap:.3rem;
+    align-items:center
+}
+.plan-time-controls input[type=number] {
+    width:4rem
+}
+.plan-time-controls input[type=time] {
+    width:7rem
+}
+.plan-order-controls {
+    display:flex;
+    gap:.25rem;
+    flex-shrink:0
+}
+/* Pointer dragging starts only on the handle; disable touch panning there while leaving the rest of the tree scrollable. */
+.drag-handle {
+    touch-action:none;
+    cursor:grab
+}
+/* Translate only the dragged content, keeping the stationary movement buttons usable. */
+.plan-dragging>.plan-time-row>.plan-drag-content,.plan-dragging>.plan-drag-content {
+    opacity:.5;
+    transform:translateY(var(--drag-y,0))
+}
+/* Fixed insertion marker above native dialog layers, with pointer events disabled so it cannot intercept the drop. */
+.plan-drop-line {
+    position:fixed;
+    height:3px;
+    background:#167b86;
+    z-index:2147483647;
+    pointer-events:none;
+    border-radius:3px;
+    box-shadow:0 0 0 2px #fff
+}
+/* Referenced descendants are shaded as read-only; shift previews scroll independently. */
+.plan-reference-child>.plan-time-row {
+    background:#f5f8f8;
+    color:#667976
+}
+.plan-shift-preview {
+    max-height:45vh;
+    overflow:auto;
+    padding-left:1.3rem
+}
+.plan-shift-preview li {
+    padding:.4rem 0
+}
+.plan-shift-preview span {
+    display:block;
+    font-size:.85rem
+}
+/* Timing hints, routine timing actions, shared collapsible filters and save status. */
+.plan-time-hint {
+    font-size:.8rem;
+    margin-bottom:.5rem
+}
+.routine-timing-controls {
+    display:flex;
+    gap:.5rem;
+    margin-bottom:1rem
+}
+.save-state {
+    min-height:1.5rem;
+    color:#526a67;
+    font-size:.85rem
+}
+.day-navigation>form {
+    display:flex;
+    gap:.4rem
+}
+/* On wide screens each half-width pending panel has two card columns, four overall. */
+@media(min-width:1200px) {
+    .day-plan-panel:not(.plan-completed) .plan-panel-items {
+        grid-template-columns:repeat(2,minmax(0,1fr))
+    }
+}
+/* Phone daily plan: stack action columns, wrap timing rows and reduce nesting indentation while retaining movement controls. */
+@media(max-width:700px) {
+    .day-plan-panels {
+        grid-template-columns:minmax(0,1fr)
+    }
+    .plan-completed .plan-panel-items,
+    .day-plan-panels.has-single-pending-panel > .day-plan-panel:not(.plan-completed) .plan-panel-items {
+        grid-template-columns:minmax(0,1fr)
+    }
+    .plan-time-row {
+        flex-wrap:wrap
+    }
+    .plan-drag-content {
+        flex-basis:calc(100% - 110px)
+    }
+    .plan-time-controls {
+        order:3
+    }
+    .plan-time-children {
+        margin-left:.3rem;
+        padding-left:.4rem
+    }
+    .plan-order-controls {
+        margin-left:auto
+    }
+    .plan-card {
+        padding:.65rem
+    }
+    .day-navigation {
+        flex-wrap:wrap
+    }
+    .day-navigation input[type=date] {
+        max-width:10rem
+    }
+}
+/* Respect reduced-motion preferences by removing animated or translated feedback. */
+@media(prefers-reduced-motion:reduce) {
+    .plan-drag-content {
+        transform:none!important
+    }
+}
+/* Later completion-target override expands the clickable area without enlarging the checkbox itself. */
+.plan-card-check {
+    width:2.75rem;
+    min-width:44px;
+    min-height:44px
+}
+.plan-check-target {
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    width:2.75rem;
+    min-width:44px;
+    min-height:44px;
+    padding-top:.1rem;
+    cursor:pointer
+}
+.plan-check-target .form-check-input {
+    width:1.2rem;
+    height:1.2rem;
+    margin:0
+}
+.plan-check-target:has(input:disabled) {
+    cursor:default
+}

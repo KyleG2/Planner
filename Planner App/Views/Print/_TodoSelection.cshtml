@@ -1,0 +1,30 @@
+@* The chooser is shared by the initial to-do print workspace and prepared previews. *@
+@model Planner_App.Models.Printing.PrintPreviewPage
+@using System.Text.Json
+<section class="print-panel print-chooser" id="print-choose" aria-labelledby="print-choose-title" tabindex="-1">
+    <h2 id="print-choose-title" class="print-panel-title">Choose items</h2>
+    <script id="batch-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(new { Model.Kind, Picks = Model.Picks ?? [] }, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+    <form id="batch-form" asp-action="Prepare" method="get">
+        <input type="hidden" name="kind" value="todo" />
+        <input type="hidden" name="returnUrl" value="@Model.BackUrl" />
+        <div class="print-search">
+            <label for="batch-search" class="visually-hidden">Find to-dos or lists</label>
+            <input class="form-control" id="batch-search" maxlength="150" type="search" placeholder="Find to-dos or lists" />
+            <button class="btn btn-outline-secondary" id="batch-find" type="button">Search</button>
+        </div>
+        <div class="print-selection-heading">
+            <h3>Print order</h3>
+            <span id="batch-count" role="status"></span>
+        </div>
+        <ol id="batch-selection"></ol>
+        <p id="batch-empty">Choose a to-do or list below.</p>
+        <p id="batch-error" role="alert" hidden></p>
+        <div class="print-picker-actions">
+            <button class="btn btn-primary" id="batch-prepare" type="submit" disabled>Update preview</button>
+            <a class="print-mobile-link" href="#print-proof">Preview &darr;</a>
+        </div>
+        <p id="batch-search-status" role="status"></p>
+        <div id="batch-results" aria-label="Saved to-dos and lists"></div>
+        <div id="batch-pages" class="print-picker-actions"></div>
+    </form>
+</section>

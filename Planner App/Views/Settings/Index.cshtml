@@ -1,0 +1,27 @@
+@*
+Planner App/Views/Settings/Index.cshtml
+Calendar preferences and holiday-cache controls. schedule.js uses the same versioned edit contract
+as calendar management. Preference changes remain a draft until Save settings.
+*@
+@model Planner_App.Models.Schedule.ScheduleViewModel
+@using System.Text.Json
+@{ ViewData["Title"] = "Settings"; }
+<section data-schedule-app data-settings="true" class="settings-page">
+    @Html.AntiForgeryToken()
+    <script type="application/json" id="schedule-data">@Html.Raw(JsonSerializer.Serialize(Model, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+    <h1>Settings</h1>
+    <div id="schedule-error" class="alert alert-danger" role="alert" hidden></div>
+    <div id="schedule-notice" class="alert alert-success" role="status" hidden></div>
+    <div id="holiday-warning" class="alert alert-warning" role="status" hidden></div>
+    <form id="settings-form" class="settings-card">
+        <h2 class="h4">Bank holidays</h2>
+        <div class="form-check form-switch my-4"><input class="form-check-input" type="checkbox" role="switch" id="bank-days-off" checked="@Model.Settings.BankHolidaysAreDaysOff" /><label class="form-check-label" for="bank-days-off">Bank holidays count as days off</label></div>
+        <label class="form-label" for="bank-region">Bank-holiday calendar</label>
+        <select id="bank-region" class="form-select"><option value="england-and-wales">England and Wales</option><option value="scotland">Scotland</option><option value="northern-ireland">Northern Ireland</option></select>
+        <p class="text-muted mt-3">Your manually selected holidays always remain holidays. On any holiday, workday routines pause unless their weekday rule also includes that date.</p>
+        <p id="settings-save-state" class="save-state" role="status">All changes saved.</p>
+        <div class="d-flex justify-content-end gap-2"><a id="settings-cancel" class="btn btn-outline-secondary" asp-controller="Schedule" asp-action="Index">Cancel</a><button type="submit" class="btn btn-primary">Save settings</button></div>
+    </form>
+    <div class="settings-card mt-4"><h2 class="h4">Holiday calendar updates</h2><p>Bank-holiday dates come from <a href="https://www.gov.uk/bank-holidays" target="_blank" rel="noopener">GOV.UK</a>. Planner checks for updates daily and keeps the last downloaded calendar available if a refresh fails.</p><p id="bank-sync-status" class="text-muted"></p><button class="btn btn-outline-primary" id="refresh-holidays">Refresh bank holidays</button></div>
+</section>
+@section Scripts { <script src="~/js/planner-entries.js" asp-append-version="true"></script><script src="~/js/schedule.js" asp-append-version="true"></script> }

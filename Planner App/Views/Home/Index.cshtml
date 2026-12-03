@@ -1,0 +1,55 @@
+@*
+Planner App/Views/Home/Index.cshtml
+Feature-entry home page rendered by HomeController. Links enter the separate MVC workflows for
+schedule, routines, to-dos, workouts and habits.
+*@
+@{
+    ViewData["Title"] = "Home";
+    ViewData["PageClass"] = "home-page";
+}
+<header class="home-heading">
+    <h1>Your plans, in one place.</h1>
+    <p>This app aims to help you organize your life and achieve your goals. Set plans, log what you complete, and track your progress all in one place.</p>
+</header>
+@* DOM order matches the navigation and the reading order on both desktop and mobile. *@
+<div class="home-sections">
+    <section class="home-section home-section--day" aria-labelledby="home-day-plan">
+        <div class="home-section-heading"><span class="home-icon">@await Html.PartialAsync("_PlannerIcon", "calendar-check")</span><h2 id="home-day-plan">Day Plan</h2></div>
+        <p>Your actions and tasks for today. See everything in one place and tick actions off as you go.</p>
+        <div class="home-actions"><a class="btn btn-primary" asp-controller="Plans" asp-action="Day">Open today's plan @await Html.PartialAsync("_PlannerIcon", "arrow-up-right")</a></div>
+    </section>
+    <section class="home-section home-section--schedule" aria-labelledby="home-schedule">
+        <div class="home-section-heading"><span class="home-icon">@await Html.PartialAsync("_PlannerIcon", "calendar-days")</span><h2 id="home-schedule">Schedule</h2></div>
+        <p>Manage your time and plan your days. Set reminders and organize your schedule in one place.</p>
+        <div class="home-actions"><a class="btn btn-primary" asp-controller="Schedule" asp-action="Index">Open calendar @await Html.PartialAsync("_PlannerIcon", "arrow-up-right")</a></div>
+    </section>
+    <section class="home-section home-section--habits" aria-labelledby="home-habits">
+        <div class="home-section-heading"><span class="home-icon">@await Html.PartialAsync("_PlannerIcon", "sprout")</span><h2 id="home-habits">Habit Tracking</h2></div>
+        <p>Track your habits and build positive routines. Reuse a previous month or start a fresh set of habits.</p>
+        <div class="home-actions"><a class="btn btn-primary" asp-controller="Habits" asp-action="Log">Log habits @await Html.PartialAsync("_PlannerIcon", "arrow-up-right")</a></div>
+    </section>
+    <section class="home-section home-section--routines" aria-labelledby="home-routines">
+        <div class="home-section-heading"><span class="home-icon">@await Html.PartialAsync("_PlannerIcon", "workflow")</span><h2 id="home-routines">Routines</h2></div>
+        <p>Regular routines for everyday tasks e.g 'Morning skincare routine' with optional containers and links to other routines. Gym routines serve as starting points for workout logging.</p>
+        <div class="home-actions">
+            <a class="btn btn-primary" asp-controller="Routines" asp-action="Create">Create a routine @await Html.PartialAsync("_PlannerIcon", "plus")</a>
+            <a class="btn home-action-secondary" asp-controller="Routines" asp-action="Search">Search routines @await Html.PartialAsync("_PlannerIcon", "search")</a>
+        </div>
+    </section>
+    <section class="home-section home-section--todos" aria-labelledby="home-todos">
+        <div class="home-section-heading"><span class="home-icon">@await Html.PartialAsync("_PlannerIcon", "list-checks")</span><h2 id="home-todos">To-dos</h2></div>
+        <p>Create one-off to-dos and lists like 'Take the car to be fixed', Simple reusable lists like 'Shopping list', and permanent lists like 'Bucket lists'</p>
+        <div class="home-actions">
+            <a class="btn btn-primary" asp-controller="Todos" asp-action="Create">Create a to-do @await Html.PartialAsync("_PlannerIcon", "plus")</a>
+            <a class="btn home-action-secondary" asp-controller="Todos" asp-action="Search">Search to-dos @await Html.PartialAsync("_PlannerIcon", "search")</a>
+        </div>
+    </section>
+    <section class="home-section home-section--workouts" aria-labelledby="home-workouts">
+        <div class="home-section-heading"><span class="home-icon">@await Html.PartialAsync("_PlannerIcon", "dumbbell")</span><h2 id="home-workouts">Workouts</h2></div>
+        <p>Log and track your progress for strength and cardio workouts. Gym routines and previous workouts can be used as starting points for each session logged.</p>
+        <div class="home-actions">
+            <a class="btn btn-primary" asp-controller="Workouts" asp-action="Log">Log a workout @await Html.PartialAsync("_PlannerIcon", "plus")</a>
+            <a class="btn home-action-secondary" asp-controller="Workouts" asp-action="Previous">Training history &amp; progress @await Html.PartialAsync("_PlannerIcon", "chart-no-axes-combined")</a>
+        </div>
+    </section>
+</div>

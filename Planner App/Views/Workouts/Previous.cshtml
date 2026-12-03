@@ -1,0 +1,32 @@
+@*
+Planner App/Views/Workouts/Previous.cshtml
+Strength history shell and catalogue filter choices. workouts.js renders comparison or all-workout
+results from the corresponding MVC endpoints.
+*@
+@model Planner_App.Models.Workouts.WorkoutOptions
+@using System.Text.Json
+@{ViewData["Title"]="Training history & progress";}
+<section id="workout-app" data-mode="history">
+    <script type="application/json" id="workout-bootstrap">@Html.Raw(JsonSerializer.Serialize(new{options=Model},new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+    <div class="workout-history-heading"><div><h1>Training history & progress</h1></div><a class="btn btn-primary" asp-action="Log" asp-route-kind="strength" data-workout-start>Log a workout</a></div>
+    <div id="workout-error" class="alert alert-danger" role="alert" hidden><span></span> <a href="" class="alert-link">Reload</a></div>
+    <details class="search-panel" open><summary>Search filters</summary>
+<partial name="_WorkoutKind" /><form id="history-filter" class="history-filter">
+        <div><label for="history-mode" class="form-label">View progress for</label><select id="history-mode" class="form-select"><option value="all">All previous workouts</option><option value="exercise">An exercise</option><option value="set">A set of exercises</option><option value="routine">A routine's current exercises</option></select></div>
+        <div id="history-single"><label for="history-exercise" class="form-label">Exercise</label><select id="history-exercise" class="form-select"><option value="">Choose an exercise</option>@foreach(var exercise in Model.Exercises){<option value="@exercise.Id">@exercise.Name</option>}</select></div>
+        <div id="history-routine-field" hidden><label for="history-routine" class="form-label">Gym routine</label><select id="history-routine" class="form-select"><option value="">Choose a routine</option>@foreach(var routine in Model.Routines.Where(r => r.IsAvailable)){<option value="@routine.Id">@routine.Name</option>}</select><p id="history-routine-help" class="small text-muted" hidden>Uses the routine's current exercises across all workouts, including standalone sessions and other routines.</p></div>
+        <div id="history-multiple" hidden>
+            <span id="history-selected-label" class="visually-hidden" hidden>Selected exercises</span>
+            <label for="history-exercise-search" class="form-label">Find exercises</label>
+            <div class="exercise-selection-bar">
+                <div id="history-selected" class="history-selected" role="group" aria-labelledby="history-selected-label"></div>
+                <input id="history-exercise-search" class="form-control" type="search" placeholder="Filter exercises" />
+            </div><div class="history-exercise-checks">@foreach(var exercise in Model.Exercises){<label class="form-check"><input class="form-check-input" type="checkbox" value="@exercise.Id" /><span class="form-check-label">@exercise.Name</span></label>}</div></div>
+        <button type="submit" class="btn btn-primary">View progress</button>
+    </form></details>
+    <div class="history-legend" hidden><span><i class="reps-swatch"></i>Reps completed</span><span><i class="weight-swatch"></i>Weight in kg</span><span>Blank cells mean the exercise was not performed.</span></div>
+    <div id="history-status" role="status" class="text-muted my-3"></div>
+    <div id="history-results"></div><nav id="history-pages" aria-label="Workout history pages"></nav>
+    <p id="history-table-help" hidden class="text-muted small mt-3">Each exercise has up to five sets per entry. A single weight cell applies to the entire exercise; per-set weights are shown separately. Repeated exercise entries have separate rows.</p>
+</section>
+@section Scripts{<script src="~/js/workouts.js" asp-append-version="true"></script>}

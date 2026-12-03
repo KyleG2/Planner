@@ -1,0 +1,40 @@
+/* Portfolio entry uses the app's journal palette. Collapse the two columns before they become
+   cramped; session controls remain outside the mobile navigation menu on every screen. */
+.demo-entry { max-width:1080px; margin:clamp(1.5rem,5vw,4rem) auto; display:grid; grid-template-columns:1.1fr 1fr; gap:clamp(1.5rem,5vw,5rem); align-items:start; }
+.demo-entry-intro,.demo-entry-details { min-width:0; }
+.demo-entry h1 { font-size:clamp(2.5rem,6vw,4rem); line-height:1.08; margin-bottom:1.4rem; }
+.demo-entry-lead { font-size:1.15rem; line-height:1.7; margin-bottom:1.8rem; max-width:35rem; }
+.demo-primary-action { min-height:48px; padding:.75rem 1.5rem; font-weight:600; }
+.demo-no-account { color:var(--planner-muted); font-size:.9rem; margin-top:.75rem; }
+.demo-secondary-action { display:inline-block; margin:.8rem 0 0 1rem; }
+.demo-entry-details { padding:clamp(1.25rem,3vw,2rem); border:1px solid var(--planner-border); border-radius:1.2rem; background:var(--planner-surface); }
+.demo-entry-details h2 { font-size:1.3rem; margin-bottom:.9rem; }
+.demo-entry-details h3 { font-size:1.05rem; margin:1.5rem 0 .7rem; }
+.demo-entry-details p,.demo-entry-details li { line-height:1.65; }
+.demo-entry-details ul { margin-bottom:0; padding-left:1.25rem; }
+.demo-entry-details li+li { margin-top:.5rem; }
+.demo-session-facts { display:flex; flex-wrap:wrap; gap:1rem 2rem; margin:1.25rem 0; padding:1rem 0; border-block:1px solid var(--planner-border); }
+.demo-session-facts dt { font-size:.85rem; color:var(--planner-muted); font-weight:400; }
+.demo-session-facts dd { font-size:1.1rem; font-weight:600; margin:.15rem 0 0; }
+.demo-confirmation { max-width:660px; margin:2rem auto; padding:clamp(1.25rem,4vw,3rem); }
+.demo-confirmation .btn { min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+/* One polite status region reports expiry/outages without stealing focus from an editor. */
+.demo-session-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; border:1px solid var(--planner-border); border-radius:.9rem; background:var(--planner-surface); }
+.demo-session-message { display:flex; align-items:baseline; gap:.75rem; flex:1 1 24rem; min-width:0; }
+.demo-badge { color:var(--planner-green-dark); font-size:.85rem; flex:none; }
+#demo-session-status { min-width:0; line-height:1.5; overflow-wrap:anywhere; }
+#demo-session-status a { display:inline-block; margin-left:.25rem; }
+.demo-session-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
+.demo-session-actions[hidden] { display:none; }
+.demo-session-actions form { margin:0; }
+.demo-session-actions .btn { min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+.demo-session-bar[data-state="warning"],.demo-session-bar[data-state="ended"] { border-color:#ad8c45; background:#fff4d9; }
+.demo-session-bar[data-state="unavailable"] { border-color:#ad8c45; }
+.demo-entry :focus-visible,.demo-confirmation :focus-visible,.demo-session-bar :focus-visible { outline:3px solid var(--planner-green); outline-offset:3px; }
+@media(max-width:767px) {
+    .demo-entry { grid-template-columns:1fr; gap:1.5rem; margin:1.5rem auto; }
+    .demo-session-message { flex-basis:100%; }
+    .demo-session-bar { padding:.9rem; }
+    .demo-secondary-action { margin-left:0; display:block; }
+}
+@media(prefers-reduced-motion:reduce) { .demo-entry *, .demo-session-bar * { transition:none !important; } }

@@ -1,0 +1,14 @@
+@*
+Planner App/Views/Habits/Templates.cshtml
+Independent template-library shell populated by habits.js. The data-mode marker selects search
+rather than tracker behaviour.
+*@
+@{ ViewData["Title"] = "Habit templates"; }
+<section id="habit-app" data-mode="search">
+    <div class="workout-history-heading"><div><h1>Habit templates</h1></div><a class="btn btn-primary" asp-action="Template">+ New template</a></div>
+    <a class="back-link" asp-action="Log">&larr; Open this month’s tracker</a>
+    <details class="search-panel" open><summary>Search filters</summary>
+<form id="habit-search" class="history-filter"><div><label for="habit-query" class="form-label">Template name</label><input id="habit-query" class="form-control" type="search" maxlength="100" /></div><button class="btn btn-primary" type="submit">Search</button></form></details>
+    <div id="habit-error" class="alert alert-danger mt-3" role="alert" hidden></div><p id="habit-search-status" class="text-muted mt-3" role="status"></p><div id="habit-results" class="routine-grid"></div><nav id="habit-pages" class="mt-4" aria-label="Template pages"></nav>
+</section>
+@section Scripts { <script src="~/js/habits.js" asp-append-version="true"></script> }

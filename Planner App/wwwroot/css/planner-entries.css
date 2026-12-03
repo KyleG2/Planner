@@ -1,0 +1,510 @@
+/* Shared to-do, recurring-task and appointment forms, checklist views, calendar chips and day cards. O/R/P and A/T modifiers mirror the entry type codes in the business layer. */
+
+/* Single-task versus one-off-list choices at the start of to-do creation. */
+.todo-oneoff-options {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:1.25rem;
+    margin-top:2rem;
+}
+/* Shared entry form width and editable title emphasis, used by to-dos and calendar dialogs. */
+.entry-definition {
+    max-width:850px;
+    margin:1.5rem 0;
+}
+.entry-definition input[data-field="title"] {
+    font-size:1.35rem;
+    font-weight:650;
+    transition:background .15s;
+}
+.entry-definition input[data-field="title"]:hover, .entry-item-input input:hover {
+    background:#edf5ef;
+}
+/* Spacing between date, recurrence, shared/weekday times and checklist sections. */
+.entry-date-row, .entry-recurrence, .entry-shared-times, .entry-week-times, .entry-list-editor {
+    margin-top:1.5rem;
+}
+/* Recurrence panel surface and two-column field/time layouts. */
+.entry-recurrence {
+    padding:1.2rem;
+    background:#f1f5f1;
+    border:1px solid var(--planner-border);
+    border-radius:.65rem;
+}
+.entry-fields {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:1rem;
+}
+.entry-week-time {
+    display:grid;
+    grid-template-columns:3rem repeat(2,minmax(0,1fr));
+    gap:.6rem;
+    align-items:center;
+    margin:.6rem 0;
+}
+.entry-week-time .form-label {
+    font-size:.8rem;
+}
+/* Checklist text expands beside fixed-size move/remove buttons. */
+.entry-item-input {
+    display:flex;
+    gap:.4rem;
+    margin:.7rem 0;
+}
+.entry-item-input input {
+    min-width:0;
+    flex:1;
+}
+.entry-item-input button {
+    flex-shrink:0;
+}
+/* Wrapping save/cancel actions and the entry dialog width. */
+.entry-form-actions {
+    display:flex;
+    justify-content:flex-end;
+    gap:.75rem;
+    flex-wrap:wrap;
+    margin:1.5rem 0;
+    max-width:850px;
+}
+.entry-dialog {
+    width:min(760px,calc(100vw - 2rem));
+}
+.entry-dialog .entry-definition {
+    margin-top:0;
+}
+/* The checklist shares the routine title row and reserves the same space for the action menu. */
+.routine-heading > #todo-options { flex:none; }
+.todo-schedule-link { margin-top:.5rem; }
+/* Checklist, completed-section and single-task card surfaces. */
+.todo-check-list, .todo-completed, .todo-single {
+    border:1px solid var(--planner-border);
+    border-radius:.7rem;
+    padding:1.25rem;
+    background:white;
+}
+/* Clickable checklist rows; checked rows strike through text and mute the checkbox. */
+.todo-check-row {
+    display:flex;
+    align-items:flex-start;
+    gap:.8rem;
+    padding:.8rem .25rem;
+    cursor:pointer;
+    overflow-wrap:anywhere;
+}
+.todo-check-row input {
+    flex-shrink:0;
+    margin-top:.25rem;
+}
+.todo-check-row span {
+    min-width:0;
+}
+.todo-check-row.is-complete span {
+    color:#758078;
+    text-decoration:line-through;
+}
+.todo-check-row.is-complete input {
+    background-color:#8b9990;
+    border-color:#8b9990;
+}
+/* Completed-items section and the single-task completion layout. */
+.todo-completed {
+    margin-top:1.5rem;
+    background:#f4f6f4;
+}
+.todo-single {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:1rem;
+    align-items:center;
+}
+.todo-single p {
+    margin:0;
+    font-size:1.2rem;
+}
+/* To-do search-card stripes: O=one-off list, R=reusable list, P=permanent list; the base stripe is for single tasks. */
+.todo-card {
+    border-left:4px solid #729783;
+}
+.todo-card-O {
+    border-left-color:#718daf;
+}
+.todo-card-R {
+    border-left-color:#927fad;
+}
+.todo-card-P {
+    border-left-color:#b89860;
+}
+/* Activity labels and muted/struck-through inactive occurrences. */
+.entry-status {
+    display:inline-block;
+    margin-top:.6rem;
+    font-size:.75rem;
+    font-weight:600;
+    color:#6d786f;
+}
+.entry-inactive {
+    background:#f0f2f0!important;
+    color:#798079!important;
+}
+.entry-inactive h2, .entry-inactive h3, .entry-inactive .entry-title {
+    color:#798079;
+}
+.entry-inactive .entry-title {
+    text-decoration:line-through;
+}
+/* Creation acknowledgement, success tick and follow-up actions. */
+.todo-success {
+    text-align:center;
+    margin:4rem auto;
+    max-width:900px;
+}
+.todo-success h1 {
+    overflow-wrap:anywhere;
+}
+.todo-success-tick {
+    display:inline-grid;
+    place-items:center;
+    width:3.5rem;
+    height:3.5rem;
+    background:#e5f1e8;
+    color:#2c6751;
+    border-radius:50%;
+    font-size:2rem;
+    margin-bottom:1rem;
+}
+.todo-success-actions {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:.8rem;
+    margin-top:2rem;
+}
+/* Scrollable schedule-entry manager and its per-definition remove controls. */
+.entry-manager-list {
+    max-height:50vh;
+    overflow:auto;
+    margin-top:1.2rem;
+}
+.entry-manager-row {
+    display:flex;
+    align-items:center;
+    gap:.7rem;
+    padding:1rem .25rem;
+    border-bottom:1px solid var(--planner-border);
+}
+.entry-manager-row > div {
+    flex:1;
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+.entry-manager-row small {
+    display:block;
+    color:var(--planner-muted);
+}
+.entry-manager-remove {
+    opacity:1;
+}
+.entry-manager-row:hover .entry-manager-remove,.entry-manager-row:focus-within .entry-manager-remove {
+    opacity:1;
+}
+/* Compact month-cell entry labels; A appointments and T recurring tasks have distinct colours. */
+.calendar-entry-chip {
+    display:block;
+    font-size:.73rem;
+    padding:.18rem .4rem;
+    border-radius:.2rem;
+    background:#e9e3f2;
+    color:#53445f;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    margin-top:.2rem;
+}
+.calendar-entry-chip.type-A {
+    background:#e0edf6;
+    color:#375f7a;
+}
+.calendar-entry-chip.type-T {
+    background:#f5eddc;
+    color:#70592c;
+}
+/* Full day-detail cards, their metadata and the button/link used to open an entry. */
+.day-entry-section {
+    margin-top:2rem;
+}
+.day-entry-grid {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:1rem;
+}
+/* Later colour refinements apply tinted day-card surfaces and matching month-chip stripes. */
+.day-entry-card {
+    border:1px solid var(--planner-border);
+    border-left:4px solid #9381ad;
+    border-radius:.6rem;
+    padding:1.2rem;
+    background:white;
+}
+.day-entry-card.type-A {
+    border-left-color:#759dbb;
+}
+.day-entry-card.type-T {
+    border-left-color:#baa66d;
+}
+.day-entry-card a,.day-entry-card .entry-open {
+    color:var(--planner-ink);
+    text-decoration:none;
+}
+.day-entry-card .entry-open {
+    padding:0;
+    background:transparent;
+    border:0;
+    text-align:left;
+}
+.day-entry-card h3 {
+    font-size:1.15rem;
+    overflow-wrap:anywhere;
+}
+.day-entry-card p {
+    font-size:.85rem;
+    margin:.5rem 0;
+    overflow-wrap:anywhere;
+}
+/* Devices without hover keep item action triggers visible instead of requiring a hover gesture. */
+@media (hover:none) {
+    .entry-manager-remove {
+        opacity:1;
+    }
+}
+/* Narrow entry views: stack choice/field columns, wrap checklist controls and compact weekday-time rows and calendar chips. */
+@media(max-width:650px) {
+    .todo-oneoff-options,.entry-fields,.day-entry-grid {
+        grid-template-columns:1fr;
+    }
+    .entry-dialog {
+        padding:1rem;
+    }
+    .entry-item-input {
+        flex-wrap:wrap;
+    }
+    .entry-item-input input {
+        flex-basis:65%;
+    }
+    .entry-week-time {
+        grid-template-columns:2.5rem repeat(2,minmax(0,1fr));
+    }
+    .entry-manager-row {
+        flex-wrap:wrap;
+    }
+    .calendar-entry-chip {
+        font-size:.65rem;
+        padding:.1rem;
+    }
+}
+/* Interval recurrence controls and a one-start-time weekday-row variant. */
+.entry-interval {
+    margin-top:1rem;
+    padding:1rem;
+    background:#f1f5f1;
+    border-radius:.65rem;
+}
+.entry-week-time.single-time {
+    grid-template-columns:3rem minmax(0,1fr);
+}
+/* Keep permanent definition deletion separate and right-aligned in the editor. */
+.entry-delete-definition {
+    display:block;
+    margin:0 0 1rem auto;
+}
+/* Later day-card interaction rules: position the full-card click target and highlight it by entry kind. */
+.day-entry-card {
+    position:relative;
+    transition:border-color .15s,box-shadow .15s;
+}
+.day-entry-card .routine-type {
+    display:block;
+    margin-bottom:.35rem;
+}
+.day-entry-card:hover, .day-entry-card:focus-within {
+    border-color:#796098;
+    box-shadow:0 0 0 1px #796098;
+}
+.day-entry-card.type-A:hover, .day-entry-card.type-A:focus-within {
+    border-color:#467da5;
+    box-shadow:0 0 0 1px #467da5;
+}
+.day-entry-card.type-T:hover, .day-entry-card.type-T:focus-within {
+    border-color:#9b7c31;
+    box-shadow:0 0 0 1px #9b7c31;
+}
+/* Stretch the primary entry link over the card; the completion control below sits above this overlay. */
+.entry-card-target::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    cursor:pointer;
+    border-radius:.6rem;
+}
+.entry-card-target {
+    display:block;
+}
+.day-entry-card [data-complete-task] {
+    position:relative;
+    z-index:1;
+}
+/* Later colour refinements apply tinted day-card surfaces and matching month-chip stripes. */
+.day-entry-card {
+    background:#f8f4fc;
+}
+.day-entry-card.type-A {
+    background:#f1f7fc;
+}
+.day-entry-card.type-T {
+    background:#fcf8ed;
+}
+/* Compact month-cell entry labels; A appointments and T recurring tasks have distinct colours. */
+.calendar-entry-chip {
+    border-left:3px solid #9381ad;
+}
+.calendar-entry-chip.type-A {
+    border-left-color:#759dbb;
+}
+.calendar-entry-chip.type-T {
+    border-left-color:#baa66d;
+}
+
+/* Managers keep their header, pager and closing actions outside the scrollable results.
+   The visual-viewport variables also keep the footer reachable above an on-screen keyboard. */
+.entry-dialog.is-manager {
+    top:calc(var(--planner-viewport-top,0px) + 1rem);
+    bottom:auto;
+    margin:0 auto;
+    height:min(46rem,calc(var(--planner-viewport-height,100dvh) - 2rem));
+    max-height:calc(var(--planner-viewport-height,100dvh) - 2rem);
+    overflow:hidden;
+}
+.entry-dialog.is-manager > form {
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    min-height:0;
+}
+.entry-dialog.is-manager > form > :not(.entry-manager-list) {
+    flex-shrink:0;
+}
+.entry-dialog.is-manager #entry-dialog-title {
+    min-height:2.4em;
+    margin-bottom:.5rem;
+}
+.entry-manager-mode {
+    width:14rem;
+    max-width:100%;
+    white-space:nowrap;
+}
+.entry-manager-help {
+    height:4.5em;
+    overflow:auto;
+}
+.entry-dialog.is-manager .entry-manager-list {
+    flex:1 1 auto;
+    min-height:0;
+    height:auto;
+    max-height:none;
+    overflow:auto;
+    overscroll-behavior:contain;
+}
+.entry-dialog .entry-manager-pages {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:4rem;
+    margin-top:0;
+}
+.entry-manager-pages[hidden] {
+    display:flex!important;
+    visibility:hidden;
+}
+.entry-manager-pages .pagination {
+    margin:.5rem 0;
+}
+.entry-dialog.is-manager .dialog-actions {
+    padding-top:.5rem;
+}
+.entry-dialog.is-manager .dialog-error:empty {
+    margin:0;
+}
+.entry-dialog.is-manager.viewport-compact {
+    padding:.65rem;
+}
+.entry-dialog.is-manager.viewport-compact #entry-dialog-title {
+    font-size:1.05rem;
+    min-height:1.2em;
+}
+.entry-dialog.is-manager.viewport-compact .entry-manager-help {
+    display:none;
+}
+.entry-dialog.is-manager.viewport-compact .entry-manager-actions {
+    flex-wrap:nowrap!important;
+}
+.entry-dialog.is-manager.viewport-compact .entry-manager-actions > * {
+    flex:1;
+    min-width:0;
+    width:auto;
+    font-size:.8rem;
+    padding:.35rem;
+}
+.entry-dialog.is-manager.viewport-compact label {
+    margin-top:.5rem!important;
+    margin-bottom:.2rem;
+}
+.entry-dialog.is-manager.viewport-compact .page-link {
+    padding:.25rem .5rem;
+}
+.is-editing [data-todo-title] {
+    cursor:text;
+}
+.is-editing [data-todo-title]:hover {
+    background:var(--planner-surface);
+}
+
+/* Hidden date exceptions stay inside the manager's scrolling results, next to their restore action. */
+.entry-hidden-items {
+    margin-top:1rem;
+}
+.entry-hidden-items > summary {
+    font-weight:650;
+    margin-bottom:.5rem;
+}
+
+/* Date links share one row layout in standalone dialogs and structural drafts. */
+.assignment-editor { min-width:0; }
+.assignment-source { font-weight:650; overflow-wrap:anywhere; }
+.assignment-dates { margin-top:1.25rem; }
+.assignment-add-date { display:flex; align-items:end; flex-wrap:wrap; gap:.5rem; margin:.6rem 0 1rem; }
+.assignment-add-date label { min-width:0; }
+.assignment-date-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+.assignment-date-table th,.assignment-date-table td { padding:.65rem .3rem; border-bottom:1px solid var(--planner-border); vertical-align:top; }
+.assignment-date-table thead { font-size:.8rem; color:var(--planner-muted); }
+.assignment-date-table tbody th { font-weight:500; overflow-wrap:anywhere; }
+.assignment-date-table td:nth-child(2) { width:10.5rem; }
+.assignment-date-table input[type=time] { min-width:0; width:100%; }
+.assignment-date-table small { display:block; color:var(--planner-muted); margin-top:.2rem; }
+.assignment-date-table td:last-child { text-align:end; width:7rem; }
+@media(max-width:600px) {
+    .assignment-date-table thead { display:none; }
+    .assignment-date-table tbody { display:grid; }
+    .assignment-date-table tr {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) auto;
+        gap:.45rem;
+        padding:.65rem 0;
+        border-bottom:1px solid var(--planner-border);
+    }
+    .assignment-date-table th,.assignment-date-table td { padding:0; border:0; }
+    .assignment-date-table tbody th { grid-column:1; }
+    .assignment-date-table td:nth-child(2) { grid-column:1; width:min(100%,10.5rem); }
+    .assignment-date-table td:last-child { grid-column:2; grid-row:1/3; width:auto; align-self:center; }
+}

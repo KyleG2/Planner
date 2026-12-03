@@ -1,0 +1,75 @@
+@*
+Planner App/Views/Schedule/Index.cshtml
+Calendar month/day shell with a serialized ScheduleViewModel. schedule.js manages routines/day
+choices; schedule-entries.js adds to-dos, recurring tasks and appointments.
+*@
+@model Planner_App.Models.Schedule.ScheduleViewModel
+@using System.Text.Json
+@{ ViewData["Title"] = "Schedule"; }
+<section data-schedule-app data-day="@ViewData["Day"]">
+    @Html.AntiForgeryToken()
+    @* Bootstrap the browser with the same settings version and calendar snapshot rendered by MVC. *@
+    <script type="application/json" id="schedule-data">@Html.Raw(JsonSerializer.Serialize(Model, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+    <div id="schedule-day-tools" class="details-toolbar" hidden>
+        <a id="schedule-back-month" class="back-link" href="/Schedule">&larr; Back to month</a>
+        <div class="page-actions">
+            <div class="edit-mode-control is-editing"><span class="mode-badge">Edit mode</span><a id="view-day-plan" class="icon-button edit-toggle" href="/Plans/Day" aria-label="Finish editing day plan" title="Finish editing day plan"><partial name="_EditToggleIcons" /></a></div>
+            <button id="schedule-day-print" class="btn btn-outline-secondary page-print" type="button" disabled>Print</button>
+        </div>
+    </div>
+    <div class="schedule-heading planner-date-header">
+        <div><h1 id="schedule-title">Schedule</h1></div>
+        <div class="month-navigation planner-date-controls" id="schedule-month-navigation" aria-label="Choose a month">
+            <a id="previous-month" class="btn btn-outline-secondary" aria-label="Previous month">&larr;</a>
+            <form id="month-jump" method="get" asp-action="Index">
+                <label class="visually-hidden" for="chosen-month">Month</label>
+                <select id="chosen-month" name="month" class="form-select">
+                    @for (var m = 1; m <= 12; m++) { <option value="@m" selected="@(m == Model.Month.Month)">@(new DateTime(2000, m, 1).ToString("MMMM"))</option> }
+                </select>
+                <label class="visually-hidden" for="chosen-year">Year</label><input id="chosen-year" name="year" class="form-control" type="number" min="1900" max="@Model.MaxDate.Year" value="@Model.Month.Year" required />
+                <button class="btn btn-outline-secondary" type="submit">Go</button>
+            </form>
+            <a id="next-month" class="btn btn-outline-secondary" aria-label="Next month">&rarr;</a>
+            <div id="schedule-today" class="schedule-today date-secondary-controls"><a id="current-month" class="btn btn-outline-secondary" asp-action="Index" asp-route-year="@Model.Today.Year" asp-route-month="@Model.Today.Month" asp-fragment="calendar-today">Current month</a></div>
+        </div>
+    <div id="schedule-day-navigation" class="day-navigation planner-date-controls" aria-label="Choose a day" hidden><a id="previous-day" class="btn btn-outline-secondary" aria-label="Previous day">&larr;</a><form id="day-jump" method="get" asp-action="Day"><label class="visually-hidden" for="chosen-day">Date</label><input type="date" class="form-control" id="chosen-day" name="date" min="1900-01-01" max="@Model.MaxDate.ToString("yyyy-MM-dd")" required /><button class="btn btn-outline-secondary" type="submit">Go</button></form><a id="next-day" class="btn btn-outline-secondary" aria-label="Next day">&rarr;</a><div class="date-secondary-controls"><a class="btn btn-outline-secondary" href="/Schedule/Day?date=@Model.Today.ToString("yyyy-MM-dd")">Today</a></div></div>
+    </div>
+    <div id="schedule-error" class="alert alert-danger" role="alert" hidden></div>
+    <div id="schedule-notice" class="alert alert-success" role="status" hidden></div>
+    <div id="holiday-warning" class="alert alert-warning" role="status" hidden></div>
+    <div class="schedule-toolbar">
+        <div class="d-flex gap-2 flex-wrap">
+            <div id="schedule-month-actions" class="d-flex gap-2 flex-wrap">
+            <div class="dropdown" id="categorise-control">
+                <button class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Set days</button>
+                <ul class="dropdown-menu"><li><button class="dropdown-item" data-action="holidays">Holidays</button></li><li><button class="dropdown-item" data-action="workdays">Workdays</button></li></ul>
+            </div>
+            <button class="btn btn-primary" id="manual-save" hidden><span aria-hidden="true">▣</span> Save changes</button>
+            <button class="btn btn-outline-secondary" id="manual-cancel" hidden>Cancel selection</button>
+            </div>
+            <div class="dropdown" id="manage-plans-control">
+                <button id="manage-plans-toggle" class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Manage plans</button>
+                <ul class="dropdown-menu" aria-labelledby="manage-plans-toggle">
+                    <li><h2 id="manage-plans-scope" class="dropdown-header">All dates</h2></li>
+                    <li><button class="dropdown-item" type="button" data-action="manage" id="manage-routines">Routines</button></li>
+                    <li><button class="dropdown-item" type="button" data-manage-entries="todos">To-dos</button></li>
+                    <li><button class="dropdown-item" type="button" data-manage-entries="A">Appointments &amp; events</button></li>
+                </ul>
+            </div>
+        </div>
+        <a id="schedule-settings" class="schedule-settings-link" asp-controller="Settings" asp-action="Index">Holiday settings &rarr;</a>
+    </div>
+    <div id="manual-instructions" class="selection-instructions" role="status" hidden></div>
+    <div class="schedule-legend" id="schedule-legend"><span><i class="legend-dot workday"></i>Workday</span><span><i class="legend-dot holiday"></i>Holiday</span><span id="work-pattern"></span></div>
+    <div id="calendar-view"><div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div id="calendar-grid" class="calendar-grid" aria-label="Monthly schedule"></div></div>
+    <div id="day-view" hidden></div>
+    <noscript><p class="alert alert-info">Enable JavaScript to use the interactive schedule.</p></noscript>
+    <div class="modal" id="schedule-modal" tabindex="-1" aria-labelledby="schedule-modal-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content"></div></div></div>
+</section>
+@section Scripts {
+    <script src="~/js/calendar-navigation.js" asp-append-version="true"></script>
+    <script src="~/js/plan-timing.js" asp-append-version="true"></script>
+    <script src="~/js/planner-entries.js" asp-append-version="true"></script>
+    <script src="~/js/schedule-entries.js" asp-append-version="true"></script>
+    <script src="~/js/schedule.js" asp-append-version="true"></script>
+}

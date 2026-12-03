@@ -1,0 +1,33 @@
+@*
+Planner App/Views/Routines/_RoutineItem.cshtml
+Recursive owned-container/step/reference partial. Placement IDs drive editor actions while content
+IDs identify the item being copied or linked.
+*@
+@model Planner_App.Models.Routines.RoutineItemViewModel
+<article class="routine-item @(Model.Kind == "Container" ? "container-item" : Model.Kind == "Step" ? "step-item" : "reference-item")" data-item-id="@Model.Id" data-content-id="@Model.ContentId" data-kind="@Model.Kind" data-text="@Model.Text">
+    <button type="button" class="icon-button item-menu-trigger edit-only" aria-label="Options for @Model.Text" aria-haspopup="menu" aria-expanded="false">&hellip;</button>
+    @if (Model.Kind == "Routine")
+    {
+        <partial name="_RoutineCard" model="Model.Reference" />
+    }
+    else if (Model.Kind == "Step")
+    {
+        <span class="item-kind">Step</span>
+        <p class="step-text" data-editable="item" data-label="Step text" tabindex="-1">@Model.Text</p>
+    }
+    else
+    {
+        <span class="item-kind">Container</span>
+        <h2 class="container-name" data-editable="item" data-label="Container name" tabindex="-1">@Model.Text</h2>
+        <div class="item-list" data-parent="@Model.ContentId" data-parent-name="@Model.Text">
+            @foreach (var item in Model.Children)
+            {
+                <partial name="_RoutineItem" model="item" />
+            }
+            @if (Model.Children.Count == 0)
+            {
+                <p class="container-empty">No items yet.</p>
+            }
+        </div>
+    }
+</article>

@@ -1,0 +1,14 @@
+@*
+Planner App/Views/Shared/_WorkoutKind.cshtml
+Shared Strength/Cardio navigation. Log pages use links; history pages use the selector handled by
+site.js, with explicit kind choices persisted by WorkoutsController.
+*@
+@{ var cardio = ViewContext.RouteData.Values["controller"]?.ToString() == "Cardio"; var history = ViewContext.RouteData.Values["action"]?.ToString() == "Previous"; }
+@if (history) {
+<div class="workout-kind-filter mb-3"><label class="form-label" for="workout-kind">Workout type</label><select class="form-select" id="workout-kind" data-workout-kind><option value="@Url.Action("Previous", "Workouts", new { kind = "strength" })" selected="@(!cardio)">Strength</option><option value="@Url.Action("Previous", "Workouts", new { kind = "cardio" })" selected="@cardio">Cardio</option></select></div>
+} else {
+<nav class="workout-kind-switch mb-4" aria-label="Workout type">
+    <a class="btn @(cardio ? "btn-outline-primary" : "btn-primary")" asp-controller="Workouts" asp-action="Log" asp-route-id="" asp-route-kind="strength" aria-current="@(!cardio ? "page" : null)">Strength</a>
+    <a class="btn @(cardio ? "btn-primary" : "btn-outline-primary")" asp-controller="Workouts" asp-action="Log" asp-route-id="" asp-route-kind="cardio" aria-current="@(cardio ? "page" : null)">Cardio</a>
+</nav>
+}

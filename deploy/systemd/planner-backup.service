@@ -1,0 +1,11 @@
+[Unit]
+Description=Verify, encrypt and copy Planner backup off the server
+After=mssql-server.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/planner/current/ops/planner_server.py backup
+UMask=0077
+Nice=10
+TimeoutStartSec=1h

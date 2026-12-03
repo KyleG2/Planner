@@ -1,0 +1,19 @@
+@using System.Text.Json
+@model object
+@{ViewData["Title"]="Edit planner item";}
+<section id="structural-editor">
+    @Html.AntiForgeryToken()
+    <script type="application/json" id="structural-bootstrap">@Html.Raw(JsonSerializer.Serialize(Model,new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+    <div class="details-toolbar"><a id="draft-back" class="back-link" href="@ViewData["Back"]">&larr; Back</a><div class="d-flex gap-2"><button id="draft-cancel" type="button" class="btn btn-danger" disabled>Discard changes</button><button id="draft-publish" type="button" class="btn btn-primary" disabled>Save changes</button></div></div>
+    <p>Changes stay in this private draft until you choose Save changes. Discard changes discards the entire session.</p>
+    <p id="draft-status" role="status" aria-live="polite">Opening draft…</p><p id="draft-error" class="alert alert-danger" role="alert" hidden></p>
+    <div class="d-flex gap-2 flex-wrap mb-3"><a id="draft-view-saved" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" hidden>Review saved definition</a></div>
+    <p id="draft-conflict-help" class="small text-muted" hidden>Keep this draft while reviewing the saved definition. Download your input before discarding and reopening against the latest version; conflicting structures are not merged automatically. <button type="button" id="draft-download" class="btn btn-sm btn-outline-secondary" disabled>Download draft for reference</button></p>
+    <div id="draft-recovery" class="alert alert-warning" hidden><p>A draft was already open.</p><button id="draft-resume" type="button" class="btn btn-outline-primary">Resume</button></div>
+    <div id="draft-local-recovery" class="alert alert-warning" hidden><p>This tab retained unconfirmed input. Review it before saving.</p><button type="button" id="draft-use-recovery" class="btn btn-outline-primary">Restore retained input</button><button type="button" id="draft-drop-recovery" class="btn btn-danger">Discard changes</button></div>
+    <p id="draft-announcement" class="visually-hidden" role="status" aria-live="polite"></p>
+    <form id="draft-form"><div id="draft-content"></div></form>
+    <template id="draft-title-pencil"><partial name="_EditToggleIcons" /></template>
+    <dialog id="draft-confirm" class="planner-dialog" aria-labelledby="draft-confirm-title"></dialog>
+</section>
+@section Scripts {<script src="~/js/planner-entries.js" asp-append-version="true"></script><script src="~/js/plan-timing.js" asp-append-version="true"></script><script src="~/js/structural-editor.js" asp-append-version="true"></script>}

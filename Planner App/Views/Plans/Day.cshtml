@@ -1,0 +1,32 @@
+@*
+Planner App/Views/Plans/Day.cshtml
+Daily-plan shell. day-plan.js loads combined actions and uses PlannerTiming for checks/workout
+opening; the server resolves recurring origins and completion locks.
+*@
+@{ ViewData["Title"] = "Day Plan"; }
+<section id="day-plan-app">
+    @Html.AntiForgeryToken()
+    <div class="details-toolbar">
+        <a id="plan-calendar" class="back-link" href="/Schedule">&larr; Back to month</a>
+        <div class="page-actions">
+            <div class="edit-mode-control"><span class="mode-badge">View mode</span><a id="plan-edit" class="icon-button edit-toggle" href="/Schedule/Day" aria-label="Edit day plan" title="Edit day plan"><partial name="_EditToggleIcons" /></a></div>
+            <button id="plan-print" class="btn btn-outline-secondary page-print" type="button" disabled>Print</button>
+        </div>
+    </div>
+    <div class="schedule-heading planner-date-header">
+        <h1 id="plan-title">Day Plan</h1>
+        <div class="day-navigation planner-date-controls" aria-label="Choose a day">
+            <button id="plan-previous" class="btn btn-outline-secondary" aria-label="Previous day">&larr;</button>
+            <form id="plan-date-form"><label class="visually-hidden" for="plan-date">Date</label><input type="date" id="plan-date" class="form-control" min="1900-01-01" required /><button class="btn btn-outline-secondary">Go</button></form>
+            <button id="plan-next" class="btn btn-outline-secondary" aria-label="Next day">&rarr;</button>
+            <div class="date-secondary-controls"><button id="plan-today" class="btn btn-outline-secondary">Today</button></div>
+        </div>
+    </div>
+    <div id="plan-error" class="alert alert-danger" hidden role="alert"></div><p id="plan-status" class="visually-hidden" role="status">Loading.</p><p id="plan-history" class="alert alert-info" hidden role="status"></p><details id="plan-overdue" class="mb-3" hidden><summary>Overdue <span></span></summary><p class="small text-muted">Unfinished one-off work, with its original date. Items are not automatically moved.</p><ul></ul></details>
+    <div id="plan-empty" class="schedule-empty" hidden>
+        <h2 class="h4">Nothing planned for this day.</h2>
+        <a id="plan-edit-empty" class="btn btn-primary" href="/Schedule/Day" hidden>Edit day plan</a>
+    </div>
+    <div class="day-plan-panels"><details open class="day-plan-panel" id="plan-timed"><summary>Timed <span></span></summary><div class="plan-panel-items"></div></details><details open class="day-plan-panel" id="plan-whenever"><summary>Whenever <span></span></summary><div class="plan-panel-items"></div></details><details open class="day-plan-panel plan-completed" id="plan-completed"><summary>Completed <span></span></summary><div class="plan-panel-items"></div></details></div>
+</section>
+@section Scripts { <script src="~/js/calendar-navigation.js" asp-append-version="true"></script><script src="~/js/plan-timing.js" asp-append-version="true"></script><script src="~/js/day-plan.js" asp-append-version="true"></script> }

@@ -1,0 +1,535 @@
+/* Routine search/details/editor styling plus shared menus and native dialogs reused by other features. View state is driven by hidden, is-editing and is-saving classes. */
+
+/* Routine search page - create routine button spacing fix. */
+
+
+/* Ensure application hidden flags win over component display rules, including flex/grid layouts. */
+[hidden] {
+    display: none !important;
+}
+/* Clickable routine cards retain card colouring and gain a visible hover/keyboard-focus boundary. */
+.routine-card-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    text-align: left;
+    transition: border-color .15s, box-shadow .15s;
+    overflow-wrap: anywhere;
+}
+.routine-card-link:hover, .routine-card-link:focus-visible {
+    color: inherit;
+    border-color: var(--planner-regular);
+    box-shadow: 0 3px 16px #17211f0c;
+}
+.routine-card--gym.routine-card-link:hover {
+    border-color: var(--planner-gym);
+}
+.routine-card-link:disabled {
+    opacity: .55;
+    cursor: default;
+}
+.routine-card-date {
+    font-size: .85rem;
+    color: var(--planner-muted);
+    margin-bottom: 0;
+}
+/* Limit the routine creation form width so text fields remain easy to scan. */
+.create-form {
+    max-width: 42rem;
+}
+/* Details-page Back control, mode indicator and edit actions share one aligned toolbar. */
+.details-toolbar, .edit-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+.details-toolbar {
+    margin-bottom: 1.5rem;
+}
+/* Keep the mode indicator and fixed-size edit control together. Print stays last in DOM/tab
+   order and at the trailing edge, so View/Edit label and locked-state changes do not move it. */
+.page-actions,.edit-mode-control {
+    display:flex;
+    align-items:center;
+    gap:.75rem;
+}
+.page-actions { margin-inline-start:auto; justify-content:flex-end; }
+.edit-mode-control { flex-shrink:0; }
+.edit-mode-control > .mode-badge { min-inline-size:6rem; text-align:center; white-space:nowrap; }
+.page-print { min-inline-size:4.5rem; flex-shrink:0; }
+.back-link {
+    color: var(--planner-green-dark);
+    text-decoration: none;
+    font-weight: 600;
+}
+.back-link:hover {
+    text-decoration: underline;
+}
+/* View/edit status badge; the is-editing ancestor switches its colour and background. */
+.mode-badge {
+    border: 1px solid var(--planner-border);
+    border-radius: 2rem;
+    padding: .3rem .7rem;
+    color: var(--planner-muted);
+    font-size: .8rem;
+}
+.is-editing .mode-badge {
+    color: var(--planner-green-dark);
+    background: #e7f2e9;
+    border-color: #afd0bb;
+}
+/* Shared compact icon controls, including hover, keyboard focus, disabled state and SVG stroke treatment. */
+.icon-button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width: 2.35rem;
+    height: 2.35rem;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+    border-radius: .5rem;
+    color: var(--planner-muted);
+    background: transparent;
+    font-weight: 700;
+    line-height: 1;
+}
+.icon-button:hover, .icon-button:focus-visible, .icon-button[aria-expanded="true"] {
+    background: #e9efea;
+    border-color: var(--planner-border);
+    color: var(--planner-green-dark);
+}
+.icon-button:disabled {
+    opacity: .3;
+}
+.icon-button svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.edit-toggle {
+    background: var(--planner-paper,white);
+    border-color: var(--planner-border);
+}
+/* Edit mode swaps the pencil for the save icon and exposes controls marked edit-only. */
+.save-icon, .is-editing .pencil-icon {
+    display: none;
+}
+.is-editing .save-icon {
+    display: inline;
+}
+.edit-only {
+    display: none;
+}
+#routine-editor:not(.is-editing) .edit-only {
+    display: none !important;
+}
+.is-editing .view-time-hint {
+    display: none;
+}
+.is-editing .edit-only {
+    display: block;
+}
+/* Reserve room for save announcements to reduce layout movement during commands. */
+.editor-status {
+    color: var(--planner-muted);
+    font-size: .85rem;
+    min-height: 1.25rem;
+    margin-bottom: .6rem;
+}
+/* Routine title and metadata wrap alongside the root-item menu. */
+.routine-heading {
+    display: flex;
+    align-items: start;
+    gap: 1rem;
+    justify-content: space-between;
+    margin-bottom: 1.7rem;
+}
+.routine-heading > div {
+    min-width: 0;
+    flex: 1;
+}
+.routine-heading > .dropdown {
+    flex: none;
+}
+.editable-title {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .5rem;
+    max-width: 100%;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: .3rem;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+.editable-title:hover, .editable-title:focus-visible {
+    color: var(--planner-green-dark);
+    background: var(--planner-surface);
+}
+.editable-title svg {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+}
+.editable-title > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.editable-title .save-icon {
+    display: none;
+}
+.editable-title .pencil-icon {
+    display: inline;
+}
+.routine-heading h1 {
+    font-weight: 750;
+    letter-spacing: -.03em;
+    overflow-wrap: anywhere;
+}
+.routine-heading .eyebrow {
+    margin-bottom: .5rem;
+}
+.routine-date {
+    font-size: .85rem;
+    margin: .6rem 0 0;
+}
+/* Vertical sibling spacing and nested routine content containers. */
+.item-list {
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+    min-width: 0;
+}
+.routine-item {
+    position: relative;
+    min-width: 0;
+}
+/* Step, container and exercise card surfaces; nested containers darken progressively to show ownership depth. */
+.step-item, .container-item, .exercise-item {
+    padding: 1.15rem;
+    border-radius: .8rem;
+    border: 1px solid var(--planner-border);
+    background: white;
+}
+.container-item {
+    border-color: #bfcdc4;
+    background: #f3f6f2;
+    border-left: 3px solid #b1c7b9;
+}
+.container-item .container-item {
+    background: #eaf0e9;
+    border-color: #b6c9ba;
+}
+.container-item .container-item .container-item {
+    background: #e0e9df;
+}
+.container-item > .item-list {
+    margin-top: 1rem;
+}
+/* Compact content-kind labels above a step, container or exercise title. */
+.item-kind {
+    display: block;
+    font-size: .65rem;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--planner-muted);
+    margin-bottom: .4rem;
+}
+.container-name, .exercise-name {
+    font-size: 1.15rem;
+    margin: 0;
+    padding-right: 2rem;
+    overflow-wrap: anywhere;
+}
+.step-text {
+    margin: 0;
+    padding-right: 2rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.container-empty {
+    color: var(--planner-muted);
+    font-size: .9rem;
+    margin: 0;
+    padding: .6rem 0;
+}
+/* Place the item menu in the top-right corner; reveal it on hover, keyboard focus or an open menu. */
+.routine-item > .item-menu-trigger {
+    position: absolute;
+    top: .55rem;
+    right: .55rem;
+    z-index: 1;
+    opacity: 0;
+    font-size: 1.3rem;
+}
+.routine-item:hover > .item-menu-trigger, .routine-item:focus-within > .item-menu-trigger, .routine-item > .item-menu-trigger[aria-expanded="true"] {
+    opacity: 1;
+}
+/* Leave room for the overlaid item menu on linked-routine cards. */
+.reference-item .routine-card {
+    padding-right: 3rem;
+}
+.root-menu-trigger {
+    font-size: 1.3rem;
+}
+/* Editable titles/text gain a subtle hover target only while the routine is in edit mode. */
+.is-editing [data-editable] {
+    border-radius: .35rem;
+    transition: background .15s;
+    cursor: text;
+}
+.is-editing [data-editable]:hover, .is-editing [data-editable]:focus-visible {
+    background: #dfeedd;
+    outline: 1px dashed #9abb9c;
+}
+/* Inline rename fields inherit the displayed title/text typography. */
+.inline-input {
+    font: inherit;
+    letter-spacing: inherit;
+    padding: .2rem .4rem;
+    min-width: 5rem;
+}
+/* Gym prescription values wrap as labelled sets, kilograms and rest-duration groups. */
+.exercise-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem;
+    margin: 1rem 0 0;
+}
+.exercise-stats dt {
+    color: var(--planner-muted);
+    font-weight: 400;
+    font-size: .75rem;
+}
+.exercise-stats dd {
+    font-weight: 650;
+    margin: 0;
+}
+/* Dim and disable the current fragment while an editor command is awaiting acknowledgement. */
+.is-saving #routine-content {
+    opacity: .65;
+    pointer-events: none;
+}
+/* Viewport-positioned action menus sit above modal content and scroll internally when taller than the screen. */
+.planner-menu {
+    position: fixed;
+    z-index: 1060;
+    width: max-content;
+    min-width: 13rem;
+    max-width: min(24rem, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    background: white;
+    color: var(--planner-ink);
+    padding: .3rem;
+    border: 1px solid var(--planner-border);
+    border-radius: .6rem;
+    box-shadow: 0 8px 32px #17211f25;
+}
+.planner-menu button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-radius: .3rem;
+    padding: .55rem .7rem;
+    text-align: left;
+    font-size: .9rem;
+    color: inherit;
+    overflow-wrap: anywhere;
+}
+.planner-menu button:hover, .planner-menu button:focus-visible, .planner-menu button[aria-expanded="true"] {
+    background: #edf3ed;
+    outline: none;
+}
+/* Visually separate destructive menu commands from ordinary item actions. */
+.planner-menu .menu-danger {
+    color: #a53232;
+    justify-content:flex-start;
+    gap:.5rem;
+}
+.planner-menu .menu-danger:not(:first-child) {
+    border-top:1px solid var(--planner-border);
+    margin-top:.3rem;
+}
+/* Shared native-dialog sizing, scrolling and backdrop for routine, entry and workout prompts. */
+.planner-dialog {
+    width: min(36rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    border: 1px solid var(--planner-border);
+    border-radius: 1rem;
+    padding: 1.7rem;
+    color: var(--planner-ink);
+    box-shadow: 0 20px 80px #0003;
+}
+.planner-dialog::backdrop {
+    background: #12251a70;
+}
+.planner-dialog h2 {
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    overflow-wrap: anywhere;
+}
+/* Wrapping right-aligned dialog actions and errors, shared by feature dialogs. */
+.dialog-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-top: 1.5rem;
+}
+.dialog-error {
+    margin-top: 1rem;
+    margin-bottom: 0;
+}
+.dialog-error:empty {
+    display: none;
+}
+/* The routine picker is wider than a standard prompt and uses a responsive card grid. */
+.picker-dialog {
+    width: min(58rem, calc(100vw - 2rem));
+}
+.picker-dialog .routine-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+}
+/* Sibling reorder dialog rows reserve flexible title space beside the movement buttons. */
+.reorder-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.reorder-list li {
+    display: flex;
+    gap: .4rem;
+    align-items: center;
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--planner-border);
+}
+.reorder-list li > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+/* Devices without hover keep item action triggers visible instead of requiring a hover gesture. */
+@media (hover: none) {
+    .routine-item > .item-menu-trigger {
+        opacity: 1;
+    }
+}
+/* Narrow routine pages: reduce nested-card borders/padding and dialog interior spacing. */
+@media (max-width: 650px) {
+    .step-item, .container-item, .exercise-item {
+        padding: .75rem;
+    }
+    .container-item {
+        border-left-width: 2px;
+    }
+    .planner-dialog {
+        padding: 1.1rem;
+    }
+}
+
+/* Keep the source placement selected from Day Plan visible without a motion effect. */
+.routine-source-target {
+    outline:3px solid var(--planner-green);
+    outline-offset:3px;
+    scroll-margin-block:2rem;
+}
+
+/* The insertion card replaces empty-state instructions while the routine is being edited. */
+#routine-editor.is-editing .routine-empty-state,
+#routine-editor.is-editing .container-empty {
+    display:none;
+}
+.item-list > .editor-add-card {
+    margin-top:.75rem;
+}
+
+/* Routines and lists share the same resting card, timing row and insertion target. */
+#structural-editor { --draft-row-height:9.5rem; }
+.draft-node,.draft-add-card {
+    min-height:var(--draft-row-height);
+    width:100%;
+    box-sizing:border-box;
+}
+.draft-rows { display:grid; gap:.75rem; }
+.draft-node { margin:0; padding:.8rem; }
+.draft-node-heading {
+    display:grid;
+    grid-template-columns:1.2rem minmax(0,1fr) auto;
+    align-items:start;
+    gap:.65rem;
+}
+.draft-node-body { min-width:0; }
+.draft-node-body > .draft-field { display:block; margin:0; }
+.draft-node-body textarea {
+    field-sizing:content;
+    min-height:2.5rem;
+    resize:vertical;
+    overflow-wrap:anywhere;
+}
+.draft-item-kind { display:block; margin:.3rem 0; color:var(--planner-muted); font-size:.8rem; }
+.draft-linked-title { display:block; padding:.4rem 0; overflow-wrap:anywhere; }
+.draft-node-heading > .draft-node-actions {
+    display:grid;
+    grid-template-columns:repeat(2,2rem);
+    gap:.35rem;
+    margin:0;
+}
+.draft-node-heading .btn { padding:.2rem; min-width:0; }
+.draft-node-heading .draft-copy { grid-column:1/-1; }
+.draft-node-heading .draft-remove { color:#a42f3f; }
+.draft-node-body .draft-time-fields { margin-top:.55rem; gap:.45rem; align-items:center; }
+.draft-time-fields .draft-field { flex:0 1 8.5rem; margin:0; min-width:0; }
+.draft-time-fields .draft-time-hint { color:var(--planner-muted); font-size:.8rem; }
+.draft-exercise-fields { display:flex; flex-wrap:wrap; gap:.6rem; margin:.6rem 0 0 1.85rem; }
+.draft-exercise-fields .draft-field { flex:1 1 7rem; min-width:0; margin:0; }
+.draft-rows .drag-handle { cursor:grab; touch-action:none; user-select:none; font-size:1.3rem; line-height:2.5rem; }
+.draft-node:focus-visible { outline:2px solid var(--planner-green); outline-offset:2px; }
+button.draft-add-card { margin:0; border-radius:1rem; min-height:var(--draft-row-height); }
+.draft-node-actions > .draft-add-card { flex:1 1 100%; }
+.draft-children { margin-top:.75rem; }
+.draft-scheduling { margin-block:1rem; }
+.draft-title { font-size:1.55rem; }
+/* Nested-routine choices retain their independent identity and a single explicit action. */
+.linked-routine-search { display:flex; gap:.5rem; }
+.linked-routine-search input { min-width:0; }
+#draft-reference-results { max-height:45vh; overflow:auto; }
+.linked-routine-choice {
+    display:flex;
+    align-items:flex-start;
+    gap:.65rem;
+    padding:.85rem;
+    border:1px solid var(--planner-border);
+    border-radius:.65rem;
+    margin-bottom:.5rem;
+    cursor:pointer;
+}
+.linked-routine-choice:has(input:checked) { border-color:var(--planner-green); background:var(--planner-surface); }
+.linked-routine-choice > span { min-width:0; overflow-wrap:anywhere; }
+.linked-routine-choice small { display:block; margin-top:.25rem; }
+@media(max-width:600px) {
+    #structural-editor { --draft-row-height:12.5rem; }
+    .draft-node { padding:.65rem; }
+    .draft-node-heading { gap:.4rem; grid-template-columns:1rem minmax(0,1fr) 2.5rem; }
+    .draft-node-heading > .draft-node-actions { grid-template-columns:2.5rem; }
+    .draft-node-heading .draft-copy { grid-column:auto; font-size:.75rem; }
+    .draft-node-heading .btn { min-height:2.5rem; }
+    .draft-time-fields .draft-field { flex-basis:100%; }
+    .draft-exercise-fields { margin-left:1.4rem; }
+}

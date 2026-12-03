@@ -1,0 +1,258 @@
+/* Global Planner palette, page shell and shared controls. home.css owns the journal homepage;
+   garden-theme.css supplies shared finishing styles after the feature and mobile rules. */
+
+/* Shared palette: ink, muted text, surfaces, borders, primary green and the regular/gym routine accents used by feature styles. */
+:root {
+    --planner-ink: #293b28;
+    --planner-muted: #606952;
+    --planner-background: #f7f4e9;
+    --planner-paper: #fffef8;
+    --planner-surface: #ecf0dd;
+    --planner-border: #dddcca;
+    --planner-green: #236b54;
+    --planner-green-dark: #164c3b;
+    --planner-regular: #4f6f9c;
+    --planner-gym: #a75b35;
+}
+/* Base type scale; the following tablet breakpoint increases the root size used by rem-based spacing and text. */
+html {
+    font-size: 14px;
+    min-height: 100%;
+}
+/* Increase the base type scale on tablets, or place home panels side by side on larger screens. */
+@media (min-width: 768px) {
+    html {
+        font-size: 16px;
+    }
+}
+/* Page frame: a full-height flex column lets the main page grow while the footer remains below short content. */
+body {
+    background: var(--planner-background);
+    color: var(--planner-ink);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+/* Main content spacing below the navbar and above the footer on every MVC page. */
+.page-shell {
+    flex: 1;
+    padding-bottom: 4rem;
+    padding-top: 3rem;
+}
+/* Planner wordmark emphasis in the shared navigation bar. */
+.navbar-brand {
+    color: var(--planner-green-dark) !important;
+    font-weight: 750;
+    letter-spacing: -.02em;
+}
+/* Shared footer surface, separate from the main page background. */
+.footer {
+    background: #fff;
+}
+/* Bootstrap variables cover all interaction states and allow the pale homepage action variant. */
+.btn-primary {
+    --bs-btn-color:#fff;
+    --bs-btn-bg:var(--planner-green);
+    --bs-btn-border-color:var(--planner-green);
+    --bs-btn-hover-color:#fff;
+    --bs-btn-hover-bg:var(--planner-green-dark);
+    --bs-btn-hover-border-color:var(--planner-green-dark);
+    --bs-btn-active-color:#fff;
+    --bs-btn-active-bg:var(--planner-green-dark);
+    --bs-btn-active-border-color:var(--planner-green-dark);
+    --bs-btn-disabled-bg:var(--planner-green);
+    --bs-btn-disabled-border-color:var(--planner-green);
+    --bs-btn-focus-shadow-rgb:35,107,84;
+}
+/* Consistent visible focus treatment for buttons, links and form controls. */
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-select:focus {
+    border-color: var(--planner-green);
+    box-shadow: 0 0 0 .2rem rgba(35, 107, 84, .18);
+}
+/* Small uppercase section labels and routine-kind captions. */
+.eyebrow, .routine-type {
+    color: var(--planner-green);
+    font-size: .75rem;
+    font-weight: 750;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+/* Page introduction width, title weight and spacing before feature content. */
+.page-heading {
+    margin-bottom: 2rem;
+    max-width: 44rem;
+}
+.page-heading h1 {
+    font-weight: 750;
+    letter-spacing: -.035em;
+}
+/* Shared collapsible filters. Bootstrap row gutters offset their first-row field margins. */
+.search-panel {
+    background:var(--planner-surface);
+    border:1px solid #dce5e5;
+    border-radius:10px;
+    margin:1rem 0;
+    padding:1rem;
+}
+.search-panel > summary {
+    color:var(--planner-green-dark);
+    font-weight:600;
+    cursor:pointer;
+}
+.search-panel[open] > summary {
+    margin-bottom:.75rem;
+}
+/* Results title/count row; counts use the muted text colour. */
+.results-heading {
+    align-items: baseline;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+.results-heading h2, .results-heading p {
+    margin: 0;
+}
+.results-heading p {
+    color: var(--planner-muted);
+}
+/* Routine-library cards auto-fill available width while keeping a readable minimum card width. */
+.routine-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+}
+/* Shared routine-card shell; the left stripe identifies regular routines unless a gym modifier overrides it. */
+.routine-card {
+    background: #fff;
+    border: 1px solid var(--planner-border);
+    border-left: .35rem solid var(--planner-regular);
+    border-radius: .8rem;
+    min-height: 9rem;
+    padding: 1.2rem;
+}
+/* Gym cards use the warm accent for both the stripe and kind label. */
+.routine-card--gym {
+    border-left-color: var(--planner-gym);
+}
+.routine-card--gym .routine-type {
+    color: var(--planner-gym);
+}
+.routine-card--regular .routine-type {
+    color: var(--planner-regular);
+}
+/* Card title size and spacing below the kind caption. */
+.routine-card h3 {
+    font-size: 1.2rem;
+    margin-top: .7rem;
+}
+/* Separation between results and their pagination controls. */
+.routine-pagination {
+    margin-top: 2rem;
+}
+/* Pagination links and the current-page button follow the primary theme. */
+.page-link {
+    color: var(--planner-green-dark);
+}
+.active > .page-link {
+    background-color: var(--planner-green);
+    border-color: var(--planner-green);
+}
+/* Dashed empty-result panel with a centred explanation and darker heading. */
+.empty-state {
+    border: 1px dashed #b7c5bd;
+    border-radius: 1rem;
+    color: var(--planner-muted);
+    padding: 3rem 1.5rem;
+    text-align: center;
+}
+.empty-state h2 {
+    color: var(--planner-ink);
+    font-size: 1.35rem;
+}
+/* Shared routine-card shell; the left stripe identifies regular routines unless a gym modifier overrides it. */
+.routine-card {
+    min-width:0;
+}
+/* Long card names wrap instead of widening the grid beyond the viewport. */
+.routine-card h2,.routine-card h3 {
+    font-size:1.2rem;
+    overflow-wrap:anywhere;
+}
+nav:has(> .pagination) {
+    margin-top:1.5rem;
+}
+/* Emphasised feature/navigation links outside the primary button treatment. */
+.action-link {
+    color: var(--planner-green-dark);
+    font-weight: 700;
+}
+
+/* Shared first/trailing insertion cards in routine, workout and checklist editors. */
+.editor-add-card {
+    width:100%;
+    min-width:0;
+    border:1px dashed var(--planner-green);
+    border-radius:.65rem;
+    background:var(--planner-surface);
+    color:var(--planner-ink);
+    padding:1rem;
+    text-align:left;
+    overflow-wrap:anywhere;
+}
+button.editor-add-card {
+    min-height:4.5rem;
+    font-weight:600;
+}
+.editor-add-card:hover, .editor-add-card:focus-within {
+    background:#eaf3ed;
+    border-style:solid;
+}
+.editor-add-label {
+    margin:0 0 .65rem;
+    font-weight:600;
+}
+.editor-add-actions {
+    display:flex;
+    flex-wrap:wrap;
+    gap:.5rem;
+}
+.editor-add-actions .btn {
+    min-height:44px;
+}
+.entry-list-editor > .editor-add-card {
+    margin-top:.7rem;
+}
+
+/* Shared decorative bin for destructive menu actions; text remains the accessible action name. */
+.delete-action::before,.planner-menu .menu-danger::before {
+    content:"";
+    display:inline-block;
+    flex:0 0 1em;
+    width:1em;
+    height:1em;
+    margin-right:.4em;
+    vertical-align:-.12em;
+    background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+/* Shared contextual help stays outside overflow panels and is available to pointer and keyboard. */
+.planner-help { display:inline-flex; align-items:center; justify-content:center; width:1.4rem; height:1.4rem; padding:0; margin-left:.3rem; border:1px solid #697970; border-radius:50%; background:#fff; color:#244b3d; font-size:.85rem; font-weight:700; cursor:help; vertical-align:middle; }
+.planner-help:focus-visible { outline:3px solid #195ca3; outline-offset:3px; }
+.planner-help-popup { position:fixed; z-index:20000; max-width:min(22rem,calc(100vw - 16px)); padding:.75rem; border:1px solid #506459; border-radius:.4rem; background:#fff; color:#18231d; box-shadow:0 3px 12px #0003; font-size:.9rem; font-weight:400; line-height:1.45; }
+.planner-help-popup[hidden] { display:none; }
+.todo-type-choice { position:relative; }
+.todo-type-choice > .planner-help { position:absolute; right:1rem; top:1rem; }
+.todo-type-choice .workout-start-card { width:100%; height:100%; }
+.todo-type-choice h2 { margin-right:2rem; }
+.draft-node { border:1px solid var(--bs-border-color,#bcc7c0); border-radius:.5rem; padding:1rem; margin:1rem 0; background:#fff; }
+.draft-node-heading { display:flex; align-items:flex-start; flex-wrap:wrap; gap:.75rem; }
+.draft-node-heading > .draft-field { flex:1 1 16rem; }
+.draft-field { display:block; margin-bottom:.75rem; }
+.draft-node-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin:.5rem 0; }
+.draft-time-fields { display:flex; flex-wrap:wrap; gap:.75rem; margin-top:.5rem; }
+.draft-time-fields .draft-field { flex:0 1 10rem; }
+.draft-children { border-left:3px solid #bbd0c3; margin:.75rem 0 0 .4rem; padding-left:.9rem; }
+.draft-recovery-text { white-space:pre-wrap; overflow-wrap:anywhere; max-height:18rem; overflow:auto; }
+.habit-not-tracked { font-size:.8rem; }
+@media (max-width:600px) { .draft-node { padding:.65rem; } .draft-node-actions .btn { min-height:2.5rem; } .draft-children { padding-left:.5rem; margin-left:0; } }

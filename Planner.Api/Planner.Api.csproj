@@ -1,0 +1,23 @@
+<!--
+Planner.Api/Planner.Api.csproj
+HTTP API host. Registers business services, SQL repositories and shared Identity; its references are
+in-process dependencies, distinct from the website-to-API HTTP call.
+-->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Planner.Identity\Planner.Identity.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Planner.Business\Planner.Business.csproj" />
+    <ProjectReference Include="..\Planner.DataAccess\Planner.DataAccess.csproj" />
+  </ItemGroup>
+
+</Project>

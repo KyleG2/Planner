@@ -1,0 +1,18 @@
+@*
+Planner App/Views/Account/Login.cshtml
+AccountController login form. the API validates credentials and issues the shared cookie; field validation and
+a local return URL are supplied by LoginInput.
+*@
+@model Planner_App.Controllers.AccountController.LoginInput
+@{ ViewData["Title"] = "Sign in"; }
+<section class="mx-auto card shadow-sm p-4 p-md-5 mt-5" style="max-width:460px">
+    <h1 class="h2 mb-2">Welcome back</h1>
+    <form asp-action="Login" method="post">
+        <input asp-for="ReturnUrl" type="hidden" /><input asp-for="Reauthenticate" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <div class="mb-3"><label asp-for="Username" class="form-label"></label><input asp-for="Username" class="form-control" autocomplete="username" autofocus required /><span asp-validation-for="Username" class="text-danger"></span></div>
+        <div class="mb-4"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" autocomplete="current-password" required /><span asp-validation-for="Password" class="text-danger"></span></div>
+        <button class="btn btn-primary w-100" type="submit">Sign in</button>
+    </form>
+    <p class="text-muted small mt-4 mb-0">Accounts are provided by your planner administrator. Contact them if you need access or a new password.</p>
+</section>

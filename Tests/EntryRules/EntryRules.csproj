@@ -1,0 +1,10 @@
+<!--
+Tests/EntryRules/EntryRules.csproj
+Executable assertion harness for EntryRules. Run dotnet run explicitly to execute its checks;
+building does not run it. Read Program.cs for database/host requirements before running integration
+harnesses.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../Planner.Business/Planner.Business.csproj" /></ItemGroup>
+</Project>

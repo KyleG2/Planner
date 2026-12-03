@@ -1,0 +1,613 @@
+/* Calendar month/day surfaces, routine scheduling dialogs and calendar settings. Later rules refine earlier components; mobile.css is loaded afterward for shared touch overrides. */
+
+/* Month-page heading and year/month navigation controls. */
+.schedule-heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:2rem;
+    margin-bottom:1.5rem;
+}
+.schedule-heading h1 {
+    font-weight:750;
+    letter-spacing:-.035em;
+}
+.month-navigation, .month-navigation form {
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+}
+.month-navigation .form-control {
+    width:6rem;
+}
+.month-navigation .form-select {
+    min-width:8.5rem;
+}
+/* Calendar management actions, separated from the month heading by a border. */
+.schedule-toolbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:1rem;
+    padding:1.1rem 0;
+    border-top:1px solid var(--planner-border);
+}
+.schedule-settings-link {
+    color:var(--planner-green);
+    font-weight:600;
+    white-space:nowrap;
+}
+/* Workday/holiday legend with coloured dots and the weekly-work-pattern summary. */
+.schedule-legend {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:1.3rem;
+    font-size:.8rem;
+    color:var(--planner-muted);
+    margin:.4rem 0 1.5rem;
+}
+.schedule-legend span {
+    display:inline-flex;
+    align-items:center;
+    gap:.4rem;
+}
+.legend-dot {
+    display:inline-block;
+    width:.6rem;
+    height:.6rem;
+    border-radius:50%;
+}
+.legend-dot.workday {
+    background:#83a997;
+}
+.legend-dot.holiday {
+    background:#dbb96e;
+}
+#work-pattern {
+    margin-left:auto;
+}
+/* Seven equal columns align the Monday-first labels with the six-week day grid. */
+.calendar-weekdays, .calendar-grid {
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+}
+.calendar-weekdays {
+    color:var(--planner-muted);
+    font-size:.78rem;
+    font-weight:700;
+    text-transform:uppercase;
+    padding:.75rem 0;
+}
+.calendar-weekdays span {
+    padding-left:.8rem;
+}
+/* Calendar outer boundary; clipped corners contain the day-cell backgrounds. */
+.calendar-grid {
+    border-top:1px solid var(--planner-border);
+    border-left:1px solid var(--planner-border);
+    border-radius:.8rem;
+    overflow:hidden;
+}
+/* Day-cell layout, minimum desktop height, interior spacing and hover/focus feedback. */
+.calendar-day {
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    min-height:158px;
+    text-decoration:none;
+    color:var(--planner-ink);
+    text-align:left;
+    background:#fff;
+    padding:.65rem;
+    border:0;
+    border-right:1px solid var(--planner-border);
+    border-bottom:1px solid var(--planner-border);
+    position:relative;
+    transition:background .12s;
+}
+.calendar-day:hover {
+    background:#eff5ef;
+    color:var(--planner-ink);
+}
+.calendar-day:focus-visible {
+    outline:3px solid var(--planner-green);
+    outline-offset:-3px;
+    z-index:1;
+}
+/* Day category backgrounds: workday green, holiday gold and muted neighbouring-month cells. */
+.calendar-day.is-workday {
+    background:#f3f8f5;
+}
+.calendar-day.is-holiday {
+    background:#fcf8ee;
+}
+.calendar-day.outside-month {
+    background:#f5f6f4;
+    color:#737d78;
+}
+.calendar-day.outside-month .calendar-routines {
+    opacity:.7;
+}
+/* Day number, today marker and the compact holiday/workday labels. */
+.calendar-day-top {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    min-height:1.8rem;
+}
+.day-number {
+    display:inline-flex;
+    width:1.8rem;
+    height:1.8rem;
+    justify-content:center;
+    align-items:center;
+    font-weight:650;
+    border-radius:50%;
+}
+.is-today .day-number {
+    background:var(--planner-green);
+    color:white;
+}
+.day-category {
+    min-height:1.1rem;
+    font-size:.65rem;
+    color:var(--planner-muted);
+}
+.bank-name {
+    font-size:.65rem;
+    line-height:1.2;
+    margin:.1rem 0 .3rem;
+    overflow-wrap:anywhere;
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+}
+/* Stacked routine chips inside each month cell; long names ellipsize to preserve seven-column alignment. */
+.calendar-routines {
+    display:flex;
+    flex-direction:column;
+    gap:.22rem;
+    margin-top:.25rem;
+}
+.routine-chip {
+    display:block;
+    padding:.25rem .35rem;
+    border-radius:.25rem;
+    font-size:.7rem;
+    font-weight:600;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+.routine-chip.regular {
+    color:#395979;
+    background:#e4edf7;
+    border-left:2px solid var(--planner-regular);
+}
+.routine-chip.gym {
+    color:#89502d;
+    background:#f7e9df;
+    border-left:2px solid var(--planner-gym);
+}
+.more-routines {
+    color:var(--planner-muted);
+    font-size:.7rem;
+}
+.compact-count {
+    display:none;
+}
+/* Draft manual selections get a green inset boundary and tick before they are saved. */
+.calendar-day.is-selected {
+    background:#e0efe5;
+    box-shadow:inset 0 0 0 2px var(--planner-green);
+}
+.selection-tick {
+    color:var(--planner-green);
+    font-weight:800;
+}
+/* Unavailable selections fade; the instruction panel explains the current draft mode. */
+.calendar-day:disabled, .unavailable-day {
+    opacity:.55;
+    cursor:default;
+}
+.selection-instructions {
+    padding:1rem 1.2rem;
+    margin:.5rem 0 1rem;
+    border-radius:.6rem;
+    background:#e8f2eb;
+    color:#28503f;
+}
+/* Day-level category controls and routine cards on the day-detail surface. */
+.day-classification {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:.6rem;
+    padding:1rem;
+    margin-bottom:1.5rem;
+    background:var(--planner-surface);
+    border-radius:.6rem;
+}
+.day-classification > span {
+    font-size:.85rem;
+    color:var(--planner-muted);
+}
+.day-routine-list {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:1.25rem;
+}
+.day-routine-entry {
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:.65rem;
+}
+.day-routine-entry .routine-card {
+    width:100%;
+    height:auto;
+    flex:1;
+}
+.day-routine-entry h3 {
+    overflow-wrap:anywhere;
+}
+/* Empty-day guidance panel and its heading. */
+.schedule-empty {
+    padding:2.5rem 1.5rem;
+    text-align:center;
+    background:var(--planner-surface);
+    border:1px dashed var(--planner-border);
+    border-radius:.75rem;
+    color:var(--planner-muted);
+}
+.schedule-empty h3 {
+    font-size:1.2rem;
+    color:var(--planner-ink);
+}
+/* Explicitly hidden routine occurrences and their restore controls. */
+.excluded-routines {
+    margin-top:2rem;
+    padding:1rem;
+    border-top:1px solid var(--planner-border);
+}
+.excluded-routines > div {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+/* Calendar settings form width and card surface. */
+.settings-page {
+    max-width:760px;
+    margin:auto;
+}
+.settings-card {
+    padding:1.75rem;
+    background:#fff;
+    border:1px solid var(--planner-border);
+    border-radius:.8rem;
+}
+/* Keep Bootstrap schedule dialogs within the viewport while allowing their body to scroll. */
+#schedule-modal .modal-body {
+    max-height:65vh;
+    overflow-y:auto;
+}
+#schedule-modal .modal-footer {
+    gap:.4rem;
+}
+/* Paired inclusive holiday-range dates and weekday selection controls. */
+.holiday-range {
+    display:flex;
+    align-items:flex-end;
+    gap:.75rem;
+    margin:1.25rem 0;
+}
+.holiday-range > div {
+    flex:1;
+    min-width:0;
+}
+.holiday-range input {
+    min-width:0;
+}
+/* Circular weekday choices; aria-pressed is the selected visual state controlled by schedule.js. */
+.weekday-picker {
+    display:flex;
+    flex-wrap:wrap;
+    gap:.65rem;
+    margin:.75rem 0;
+}
+.weekday-choice {
+    width:3.3rem;
+    height:3.3rem;
+    border-radius:50%;
+    border:1px solid var(--planner-border);
+    color:var(--planner-ink);
+    background:#fff;
+    font-weight:650;
+}
+.weekday-choice[aria-pressed=true] {
+    color:white;
+    border-color:var(--planner-green);
+    background:var(--planner-green);
+}
+.weekday-choice:focus-visible {
+    outline:3px solid #80ac97;
+    outline-offset:2px;
+}
+/* Only on / In addition to choices and the recurrence description preview. */
+.rule-mode {
+    display:flex;
+    flex-wrap:wrap;
+    gap:.5rem;
+}
+.rule-mode label {
+    padding:.65rem 1rem;
+    border:1px solid var(--planner-border);
+    border-radius:.5rem;
+    cursor:pointer;
+}
+.rule-mode label:has(input:checked) {
+    background:#e8f2eb;
+    border-color:var(--planner-green);
+}
+.rule-mode:disabled {
+    opacity:.45;
+}
+.rule-preview {
+    padding:1rem;
+    background:var(--planner-surface);
+    margin:1.2rem 0;
+    border-radius:.5rem;
+}
+/* Saved schedule-rule list, per-routine action buttons and always-available remove controls. */
+.managed-routines {
+    display:flex;
+    flex-direction:column;
+    gap:.75rem;
+}
+.managed-routine {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:1rem;
+    border:1px solid var(--planner-border);
+    border-left:3px solid var(--planner-regular);
+    padding:1rem;
+    border-radius:.5rem;
+}
+.managed-routine.gym {
+    border-left-color:var(--planner-gym);
+}
+.managed-routine h3, .managed-routine p {
+    overflow-wrap:anywhere;
+    margin:.3rem 0 0;
+}
+.managed-routine p {
+    font-size:.82rem;
+    color:var(--planner-muted);
+}
+.manage-item-actions {
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+    flex-shrink:0;
+}
+.remove-scheduled {
+    visibility:visible;
+    background:transparent;
+    border:0;
+    color:#b33a3a;
+    font-size:1.6rem;
+    line-height:1;
+    padding:.3rem;
+}
+.managed-routine:hover .remove-scheduled, .managed-routine:focus-within .remove-scheduled {
+    visibility:visible;
+}
+/* Routine search choices within the scheduling picker; gym choices use the warm routine accent. */
+.picker-results {
+    display:flex;
+    flex-direction:column;
+    gap:.6rem;
+    margin-top:1.1rem;
+}
+.picker-routine {
+    display:flex;
+    flex-direction:column;
+    text-align:left;
+    border:1px solid var(--planner-border);
+    border-left:3px solid var(--planner-regular);
+    background:#f4f8fc;
+    padding:.85rem 1rem;
+    border-radius:.5rem;
+    gap:.25rem;
+}
+.picker-routine.gym {
+    border-left-color:var(--planner-gym);
+    background:#fcf6f1;
+}
+.picker-routine:hover {
+    filter:brightness(.97);
+}
+.picker-routine strong {
+    overflow-wrap:anywhere;
+}
+.picker-routine small {
+    color:var(--planner-muted);
+}
+/* Devices without hover keep item action triggers visible instead of requiring a hover gesture. */
+@media (hover:none) {
+    .remove-scheduled {
+        visibility:visible;
+    }
+}
+/* Compact calendar layout: stack the heading and management actions, shrink day cells and use counts in place of detailed chips on phones. */
+@media (max-width:991px) {
+    .schedule-heading {
+        flex-direction:column;
+        align-items:flex-start;
+        gap:.5rem;
+    }
+    .calendar-day {
+        min-height:140px;
+        padding:.4rem;
+    }
+}
+/* Compact calendar layout: stack the heading and management actions, shrink day cells and use counts in place of detailed chips on phones. */
+@media (max-width:575px) {
+    /* Use the shared mobile page-shell spacing so switching Day Plan view/edit keeps the
+       toolbar in exactly the same place. */
+    .month-navigation {
+        width:100%;
+        gap:.3rem;
+    }
+    .month-navigation form {
+        flex:1;
+        gap:.3rem;
+    }
+    .month-navigation .form-select {
+        min-width:0;
+        padding-left:.5rem;
+    }
+    .month-navigation .form-control {
+        width:5rem;
+        padding:.4rem;
+    }
+    .month-navigation > .btn {
+        padding:.4rem .5rem;
+    }
+    .schedule-toolbar {
+        flex-direction:column;
+        align-items:flex-start;
+        gap:.75rem;
+    }
+    .schedule-legend {
+        gap:1rem;
+    }
+    #work-pattern {
+        margin-left:0;
+        width:100%;
+    }
+    .calendar-day {
+        padding:.25rem;
+        min-height:90px;
+    }
+    .calendar-weekdays span {
+        padding-left:.25rem;
+        font-size:.65rem;
+    }
+    .calendar-routines, .bank-name {
+        display:none;
+    }
+    .compact-count {
+        display:block;
+        font-size:.6rem;
+        line-height:1.2;
+        margin-top:.3rem;
+    }
+    .day-category {
+        font-size:.55rem;
+    }
+    .day-number {
+        width:1.5rem;
+        height:1.5rem;
+        font-size:.85rem;
+    }
+    .calendar-day-top {
+        min-height:1.6rem;
+    }
+    .selection-tick {
+        font-size:.65rem;
+    }
+    .holiday-range {
+        flex-wrap:wrap;
+        gap:.5rem;
+    }
+    .holiday-range > div {
+        min-width:100px;
+    }
+    .weekday-picker {
+        gap:.4rem;
+    }
+    .weekday-choice {
+        width:2.65rem;
+        height:2.65rem;
+        font-size:.8rem;
+    }
+    .managed-routine {
+        align-items:flex-start;
+        flex-direction:column;
+    }
+    .manage-item-actions {
+        width:100%;
+        justify-content:space-between;
+    }
+    .settings-card {
+        padding:1.1rem;
+    }
+}
+/* Later calendar overrides: linked day cells get a stronger hover boundary and routine chips use the shared day-plan green. */
+a.calendar-day:hover {
+    background:#e7efe9;
+    box-shadow:inset 0 0 0 2px #739783;
+    cursor:pointer;
+}
+.calendar-routines .routine-chip {
+    background:#e3f0e7;
+    color:#316449;
+    border-left:2px solid #649377;
+}
+.day-routine-list .routine-card {
+    background:#f1f8f3;
+    border-left:4px solid #649377;
+}
+.day-routine-list .routine-card:hover {
+    border-color:#407352;
+    box-shadow:0 0 0 1px #407352;
+}
+/* Fixed save notification above dialogs, centred and constrained to the viewport width. */
+.planner-toast {
+    position:fixed;
+    top:1rem;
+    left:50%;
+    transform:translateX(-50%);
+    z-index:1200;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:2rem;
+    width:min(600px,calc(100vw - 2rem));
+    box-shadow:0 .4rem 1.5rem #0002;
+}
+/* Navigation settings shortcut and its hover target. */
+.settings-cog {
+    display:inline-flex;
+    align-items:center;
+    padding:.6rem;
+    border-radius:.4rem;
+}
+/* Today shortcut and wrapping date navigation shared with the daily plan. */
+.schedule-today {
+    display:flex;
+    justify-content:center;
+    margin:.5rem 0 1rem;
+}
+.day-navigation,.day-navigation form {
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+}
+.day-navigation {
+    justify-content:center;
+    flex-wrap:wrap;
+    margin-bottom:1.5rem;
+}
+.day-navigation input {
+    width:auto;
+    min-width:0;
+}
+
+/* Today stays labelled; Current month adds a persistent target boundary without motion. */
+.calendar-today-label { font-size:.65rem; font-weight:700; }
+.calendar-day.is-today:target { box-shadow:inset 0 0 0 3px var(--planner-green); }

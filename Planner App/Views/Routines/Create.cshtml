@@ -1,0 +1,15 @@
+@*
+Planner App/Views/Routines/Create.cshtml
+Validated routine name/kind form posted to MVC Routines/Create. A successful create opens the new
+routine in edit mode.
+*@
+@model Planner_App.Models.Routines.CreateRoutineViewModel
+@{ ViewData["Title"] = "Create a routine"; }
+<a class="back-link" asp-action="Search">&larr; Search routines</a>
+<div class="page-heading mt-4"><h1>Create a routine</h1></div>
+<form asp-action="Create" method="post" class="search-panel create-form">
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    <div class="mb-3"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" maxlength="150" autofocus required /><span asp-validation-for="Name" class="text-danger"></span></div>
+    <div class="mb-3"><label asp-for="TypeCode" class="form-label"></label> <button type="button" data-planner-help="routine" aria-label="Explain regular and gym routines">?</button><select asp-for="TypeCode" class="form-select"><option value="Regular">Regular</option><option value="Gym">Gym</option></select><span asp-validation-for="TypeCode" class="text-danger"></span></div>
+    <button class="btn btn-primary" type="submit">Continue to draft</button>
+</form>

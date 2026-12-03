@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Planner internal certificate expiry daily
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

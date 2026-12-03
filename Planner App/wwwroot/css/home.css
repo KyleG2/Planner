@@ -1,0 +1,38 @@
+/* Garden journal homepage. Cards follow DOM order; only the presentation changes on phones. */
+.home-page {
+    background-image:radial-gradient(#72826820 .7px,transparent .7px);
+    background-size:15px 15px;
+}
+.home-heading { margin-bottom:2rem; }
+.home-heading h1 { font-size:clamp(2.1rem,4vw,2.7rem); letter-spacing:-.035em; margin:0; }
+.home-heading p { max-width:48rem; margin:1rem 0 0; color:var(--planner-muted); line-height:1.75; }
+.home-sections { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.15rem; }
+.home-section {
+    display:flex; flex-direction:column; min-width:0; min-height:14rem; padding:1.7rem;
+    background:var(--planner-paper); border:1px solid var(--planner-border); border-radius:1.45rem;
+    box-shadow:0 7px 22px #263f2a0d;
+}
+.home-section-heading { display:flex; align-items:center; gap:.8rem; margin-bottom:.9rem; }
+.home-section h2 { margin:0; font-size:1.25rem; font-weight:500; letter-spacing:-.025em; }
+.home-icon { display:inline-flex; align-items:center; justify-content:center; flex:none; width:2.7rem; height:2.7rem; border-radius:.75rem; background:var(--planner-surface); color:var(--planner-green); }
+.home-icon .planner-icon { width:1.5rem; height:1.5rem; }
+.home-section p { margin:0 0 1.3rem; color:var(--planner-muted); font-size:.9rem; line-height:1.7; overflow-wrap:anywhere; }
+.home-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem 1rem; margin-top:auto; }
+.home-actions .btn { display:inline-flex; align-items:center; gap:.6rem; max-width:100%; text-align:left; font-size:.85rem; padding:.6rem .8rem; }
+.home-actions .planner-icon { width:1rem; height:1rem; }
+.home-actions .home-action-secondary { color:var(--planner-green-dark); border-color:transparent; background:transparent; padding-left:0; padding-right:0; }
+.home-action-secondary:hover { text-decoration:underline; text-underline-offset:4px; }
+/* Today is the starting point; Schedule and Habits have quiet paper tints. */
+.home-section--day { background:#244e39; color:#f5f7e9; border-color:transparent; border-bottom-left-radius:.3rem; }
+.home-section--day p { color:#dce7d4; }
+.home-section--day .home-icon { background:#ffffff17; color:#e4edc9; }
+.home-section--day .btn-primary { --bs-btn-color:#25432b; --bs-btn-bg:#edf0d3; --bs-btn-border-color:#edf0d3; --bs-btn-hover-color:#25432b; --bs-btn-hover-bg:#dfe6bc; --bs-btn-hover-border-color:#dfe6bc; --bs-btn-active-color:#25432b; --bs-btn-active-bg:#dfe6bc; --bs-btn-active-border-color:#dfe6bc; }
+.home-section--schedule { background:#e9eedc; border-bottom-right-radius:.3rem; }
+.home-section--habits { background:#f1eedc; }
+.home-section--todos .home-icon { background:#f8edcf; color:#8a6528; }
+.home-section--workouts .home-icon { background:#f2e4d8; color:#9a5b32; }
+@media(max-width:600px) {
+    .home-sections { grid-template-columns:minmax(0,1fr); gap:1rem; }
+    .home-section { min-height:0; padding:1.4rem; }
+    .home-heading { margin-bottom:1.5rem; }
+}

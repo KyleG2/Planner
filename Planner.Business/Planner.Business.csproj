@@ -1,0 +1,18 @@
+<!--
+Planner.Business/Planner.Business.csproj
+Planner validation, recurrence, timing and use-case library loaded by the API. References DAL
+contracts/abstractions; no separate web process starts from this project.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Planner.DataAccess\Planner.DataAccess.csproj" />
+  </ItemGroup>
+
+</Project>

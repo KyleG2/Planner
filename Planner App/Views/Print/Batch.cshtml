@@ -1,0 +1,38 @@
+@* Choose seven consecutive days using the same workspace as the prepared week. *@
+@model Planner_App.Models.Printing.PrintBatchPage
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Print a week of Day Plans";
+    ViewData["PageClass"] = "print-workspace";
+    ViewData["PrintSection"] = "Plans";
+}
+@section Head {
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="stylesheet" href="~/css/planner-print.css" asp-append-version="true" />
+}
+<header class="print-controls print-workspace-header">
+    <a class="back-link" href="@Model.BackUrl">&larr; Day Plan</a>
+    <div class="print-toolbar"><h1>Print a week of Day Plans</h1></div>
+</header>
+<script id="batch-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(Model, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+<div class="print-workbench">
+    <section class="print-controls print-panel" aria-labelledby="week-selection-title">
+        <h2 id="week-selection-title" class="print-panel-title">Choose a week</h2>
+        <form id="batch-form" asp-action="Prepare" method="get">
+            <input type="hidden" name="kind" value="day" />
+            <input type="hidden" name="returnUrl" value="@Model.BackUrl" />
+            <label for="batch-start">First of seven consecutive days</label>
+            <input id="batch-start" class="form-control" type="date" name="date" value="@Model.Start.ToString("yyyy-MM-dd")" min="1900-01-01" max="9999-12-25" required />
+            <label class="print-check-option"><input id="batch-completed" class="form-check-input" type="checkbox" checked="@(Context.Request.Query["completed"] != "false")" /> Include completed</label>
+            <button class="btn btn-primary" id="batch-prepare" type="submit">Preview week</button>
+        </form>
+    </section>
+    <section class="print-controls print-panel print-week-overview" aria-labelledby="week-overview-title">
+        <h2 id="week-overview-title" class="print-panel-title">Days in this printout</h2>
+        <ul id="batch-selection"></ul>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/planner-print-model.js" asp-append-version="true"></script>
+    <script src="~/js/planner-print-batch.js" asp-append-version="true"></script>
+}

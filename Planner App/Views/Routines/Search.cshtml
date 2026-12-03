@@ -1,0 +1,118 @@
+@*
+Planner App/Views/Routines/Search.cshtml
+Server-rendered routine-library results and filters. Shared cards and routine-navigation.js retain
+search/Back context without fetching a whole client-side application.
+*@
+@model Planner_App.Models.Routines.RoutineSearchPageViewModel
+
+@{
+    ViewData["Title"] = "Search routines";
+}
+
+<div class="workout-history-heading"><div><h1>Search Routines</h1></div><a class="btn btn-primary" asp-action="Create">Create a to-do</a></div>
+
+<details id="search-filters" class="search-panel" open>
+    <summary>Search filters</summary>
+    <h2 id="routine-search-heading" class="visually-hidden">Search filters</h2>
+
+    <form asp-controller="Routines" asp-action="Search" method="get" class="row g-3 align-items-end">
+        <div class="col-12 col-md-6">
+            <label asp-for="Name" class="form-label">Routine name</label>
+            <input asp-for="Name"
+                   class="form-control"
+                   maxlength="150"
+                   placeholder="For example, morning reset" />
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label asp-for="TypeCode" class="form-label">Routine type</label>
+            <select asp-for="TypeCode" class="form-select">
+                <option value="">All types</option>
+                <option value="Regular">Regular</option>
+                <option value="Gym">Gym</option>
+            </select>
+        </div>
+
+        <div class="col-12 col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary">Search</button>
+        </div>
+    </form>
+</details>
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">
+        @Model.ErrorMessage
+    </div>
+}
+else if (Model.Routines.Count == 0)
+{
+    <section class="empty-state">
+        <h2>@(Model.HasFilters ? "No routines matched" : "No routines yet")</h2>
+        <p>
+            @(Model.HasFilters
+                ? "Try a shorter name or choose a different routine type."
+                : "Your routines will appear here after you create the first one.")
+        </p>
+    </section>
+}
+else
+{
+    <div class="results-heading">
+        <h2>Routines</h2>
+        <p>@Model.TotalCount result@(Model.TotalCount == 1 ? string.Empty : "s")</p>
+    </div>
+
+    <section class="routine-grid" aria-label="Routine search results">
+        @foreach (var routine in Model.Routines)
+        {
+            <partial name="_RoutineCard" model="routine" />
+        }
+    </section>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="routine-pagination" aria-label="Routine result pages">
+            <ul class="pagination justify-content-center">
+                <li class="page-item @(!Model.HasPreviousPage ? "disabled" : null)">
+                    <a class="page-link"
+                       asp-controller="Routines"
+                       asp-action="Search"
+                       asp-route-name="@Model.Name"
+                       asp-route-typeCode="@Model.TypeCode"
+                       asp-route-page="@(Model.PageNumber - 1)"
+                       aria-disabled="@(!Model.HasPreviousPage)">
+                        Previous
+                    </a>
+                </li>
+
+                @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+                {
+                    <li class="page-item @(pageNumber == Model.PageNumber ? "active" : null)">
+                        <a class="page-link"
+                           asp-controller="Routines"
+                           asp-action="Search"
+                           asp-route-name="@Model.Name"
+                           asp-route-typeCode="@Model.TypeCode"
+                           asp-route-page="@pageNumber"
+                           aria-current="@(pageNumber == Model.PageNumber ? "page" : null)">
+                            @pageNumber
+                        </a>
+                    </li>
+                }
+
+                <li class="page-item @(!Model.HasNextPage ? "disabled" : null)">
+                    <a class="page-link"
+                       asp-controller="Routines"
+                       asp-action="Search"
+                       asp-route-name="@Model.Name"
+                       asp-route-typeCode="@Model.TypeCode"
+                       asp-route-page="@(Model.PageNumber + 1)"
+                       aria-disabled="@(!Model.HasNextPage)">
+                        Next
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

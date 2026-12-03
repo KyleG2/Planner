@@ -1,0 +1,16 @@
+@*
+Planner App/Views/Todos/Create.cshtml
+To-do type-choice and definition editor shell. The JSON model carries calendar context; todos.js
+uses PlannerEntries to construct and submit the selected form.
+*@
+@model System.Text.Json.JsonElement
+@{ ViewData["Title"] = "Create a to-do"; }
+<section id="todos-app" data-mode="create" data-type="@ViewData["Type"]">
+    @Html.AntiForgeryToken()
+    <script type="application/json" id="todos-data">@Html.Raw(Model.GetRawText())</script>
+    <a id="todo-create-back" class="back-link" asp-action="Search">&larr; Search to-dos</a>
+    <div id="entry-error" class="alert alert-danger mt-3" role="alert" hidden></div>
+    <div id="todo-create-content"></div>
+    <noscript><p class="alert alert-info">Enable JavaScript to create to-dos.</p></noscript>
+</section>
+@section Scripts { <script src="~/js/plan-timing.js" asp-append-version="true"></script><script src="~/js/planner-entries.js" asp-append-version="true"></script><script src="~/js/todos.js" asp-append-version="true"></script> }

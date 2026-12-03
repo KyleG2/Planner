@@ -1,0 +1,48 @@
+CREATE TABLE [Planning].[PlannerEntries]
+(
+    CONSTRAINT [UQ_PlannerEntries_Token] UNIQUE ([OwnerId],[CreationToken]),
+    CONSTRAINT [UQ_PlannerEntries_Owner_1] UNIQUE ([OwnerId],[Id]),
+    [OwnerId] UNIQUEIDENTIFIER NOT NULL CONSTRAINT [DF_PlannerEntries_Owner] DEFAULT CONVERT(UNIQUEIDENTIFIER,SESSION_CONTEXT(N'PlannerOwnerId')),
+    [Id] INT IDENTITY(1,1) NOT NULL CONSTRAINT [PK_PlannerEntries] PRIMARY KEY,
+    [CreationToken] UNIQUEIDENTIFIER NOT NULL,
+    -- S: single to-do, O: one-off list, R: reusable list, P: permanent list,
+    -- T: recurring task, A: appointment/event.
+    [Type] CHAR(1) NOT NULL,
+    [Title] NVARCHAR(150) NOT NULL,
+    [CreatedDate] DATE NOT NULL,
+    [CreatedOnUtc] DATETIME2(3) NOT NULL CONSTRAINT [DF_PlannerEntries_Created] DEFAULT SYSUTCDATETIME(),
+    [ModifiedOnUtc] DATETIME2(3) NOT NULL CONSTRAINT [DF_PlannerEntries_Modified] DEFAULT SYSUTCDATETIME(),
+    [Date] DATE NULL,
+    [Time] TIME(0) NULL,
+    [EndTime] TIME(0) NULL,
+    [IsRecurring] BIT NOT NULL,
+    [IsScheduled] BIT NOT NULL,
+    [DayKind] CHAR(1) NULL,
+    [WeekdayMask] TINYINT NULL,
+    [WeekdayMode] CHAR(1) NULL,
+    [SameTimeEveryDay] BIT NOT NULL CONSTRAINT [DF_PlannerEntries_SameTime] DEFAULT 1,
+    [IsAllDay] BIT NOT NULL CONSTRAINT [DF_PlannerEntries_AllDay] DEFAULT 0,
+    [IntervalEvery] INT NULL,
+    [IntervalUnit] CHAR(1) NULL,
+    [IntervalStartDate] DATE NULL,
+    [Location] NVARCHAR(250) NULL,
+    [Attendees] NVARCHAR(1000) NULL,
+    [CompletedAtUtc] DATETIME2(3) NULL,
+    [CompletedThroughDate] DATE NULL,
+    [CompletedSnapshot] NVARCHAR(MAX) NULL,
+    [ScheduleOptions] NVARCHAR(MAX) NULL,
+    [RuleFrom] DATE NULL,
+    [Version] ROWVERSION NOT NULL,
+    CONSTRAINT [CK_PlannerEntries_Type] CHECK ([Type] IN ('S','O','R','P','T','A')),
+    CONSTRAINT [CK_PlannerEntries_AllDay] CHECK ([IsAllDay]=0 OR ([Type]='A' AND [Time] IS NULL AND [EndTime] IS NULL AND [SameTimeEveryDay]=1)),
+    CONSTRAINT [CK_PlannerEntries_Interval] CHECK (
+        ([IntervalEvery] IS NULL AND [IntervalUnit] IS NULL AND [IntervalStartDate] IS NULL)
+        OR ([IntervalEvery] IS NOT NULL AND [IntervalEvery] BETWEEN 1 AND 999 AND [IntervalUnit] IS NOT NULL AND [IntervalUnit] IN ('D','W','M','Y') AND [IntervalStartDate] IS NOT NULL
+            AND [Type] IN ('R','T','A') AND [IsRecurring]=1 AND [DayKind] IS NULL AND [WeekdayMask] IS NULL AND [WeekdayMode] IS NULL)),
+    CONSTRAINT [CK_PlannerEntries_Title] CHECK (LEN(LTRIM(RTRIM([Title])))>0),
+    CONSTRAINT [CK_PlannerEntries_Recurrence] CHECK (([Type] IN ('S','O','P') AND [IsRecurring]=0) OR ([Type] IN ('R','T') AND [IsRecurring]=1) OR [Type]='A'),
+    CONSTRAINT [CK_PlannerEntries_Permanent] CHECK ([Type]<>'P' OR ([IsScheduled]=0 AND [Date] IS NULL AND [Time] IS NULL AND [EndTime] IS NULL)),
+    CONSTRAINT [CK_PlannerEntries_Days] CHECK ([WeekdayMask] BETWEEN 1 AND 127),
+    CONSTRAINT [CK_PlannerEntries_Kind] CHECK ([DayKind] IN ('W','H')),
+    CONSTRAINT [CK_PlannerEntries_Mode] CHECK (([DayKind] IS NOT NULL AND [WeekdayMask] IS NOT NULL AND [WeekdayMode] IN ('O','A')) OR (([DayKind] IS NULL OR [WeekdayMask] IS NULL) AND [WeekdayMode] IS NULL))
+);

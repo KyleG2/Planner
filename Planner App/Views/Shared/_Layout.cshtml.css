@@ -1,0 +1,5 @@
+/* Shared layout structure only. Theme colours and controls live in site.css/garden-theme.css;
+   template button/link colours here would override the journal palette after CSS isolation. */
+.footer {
+    width:100%;
+}

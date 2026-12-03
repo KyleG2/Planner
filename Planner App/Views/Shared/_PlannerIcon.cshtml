@@ -1,0 +1,6 @@
+@*
+Decorative Lucide icons from the local SVG sprite. Visible link/button text supplies the accessible
+name; no JavaScript, network font or third-party runtime is needed to display the icons.
+*@
+@model string
+<svg class="planner-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="@(Url.Content("~/icons/planner-ui.svg") + "#" + Model)"></use></svg>

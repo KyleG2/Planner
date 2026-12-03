@@ -1,0 +1,48 @@
+@*
+Planner App/Views/Habits/Tracker.cshtml
+Shared monthly tracker/template shell. The boolean model selects template editing; habits.js builds
+grid/day views and condition dialogs from API data.
+*@
+@model bool
+@{ ViewData["Title"] = Model ? "Habit template" : "Habit tracker"; }
+@* These mode/identity markers select a monthly record surface or an independent template in habits.js. *@
+<section id="habit-app" data-mode="@(Model ? "template" : "log")" data-id="@ViewData["Id"]">
+    @Html.AntiForgeryToken()
+    @if (Model) {
+        <div class="details-toolbar justify-content-end"><div class="dropdown" id="habit-template-menu" hidden><button class="icon-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Template options">&hellip;</button><ul class="dropdown-menu dropdown-menu-end"><li><button id="habit-delete-template" class="dropdown-item text-danger delete-action" type="button">Delete template</button></li></ul></div></div>
+    }
+    <div class="schedule-heading planner-date-header">
+        <div>
+            @if (Model) { <label for="habit-template-title" class="visually-hidden">Template title</label><input id="habit-template-title" class="habit-template-title" maxlength="100" value="Untitled template" aria-label="Template title" /> }
+            else { <h1 id="habit-heading">Habit tracker</h1> }
+        </div>
+    @if (!Model) {
+    <div class="habit-navigation">
+        <div class="month-navigation planner-date-controls" id="habit-month-navigation" aria-label="Choose a month"><a id="habit-previous" class="btn btn-outline-secondary" aria-label="Previous month">&larr;</a><form id="habit-month-jump" method="get" asp-action="Log"><label class="visually-hidden" for="habit-month">Month</label><select id="habit-month" name="month" class="form-select">@for(var m=1;m<=12;m++){<option value="@m">@(new DateTime(2000,m,1).ToString("MMMM"))</option>}</select><label class="visually-hidden" for="habit-year">Year</label><input id="habit-year" name="year" class="form-control" type="number" min="1900" max="9998" required /><button class="btn btn-outline-secondary" type="submit">Go</button></form><a id="habit-next" class="btn btn-outline-secondary" aria-label="Next month">&rarr;</a></div>
+    <div id="habit-day-navigation" class="habit-day-navigation planner-date-controls" aria-label="Choose a day" hidden><button id="habit-day-previous" class="btn btn-outline-secondary" type="button" aria-label="Previous day">&larr;</button><label><span class="visually-hidden">Day to log</span><input id="habit-day-date" class="form-control" type="date" /></label><button id="habit-day-next" class="btn btn-outline-secondary" type="button" aria-label="Next day">&rarr;</button><div class="date-secondary-controls"><button id="habit-day-today" class="btn btn-outline-secondary" type="button">Today</button></div></div>
+    </div>
+    }
+    </div>
+    <div id="habit-error" class="alert alert-danger" role="alert" hidden></div><div id="habit-status" class="small text-muted" role="status">Loading your tracker…</div>
+    @if (!Model) {
+        <div class="habit-layout-toolbar">
+            <div id="habit-view-controls" class="habit-view-controls" role="group" aria-label="Tracker layout" hidden><button class="btn btn-outline-secondary" type="button" data-habit-view="day">Day view</button><button class="btn btn-outline-secondary" type="button" data-habit-view="month">Month grid</button></div>
+            <div class="edit-mode-control"><span id="habit-mode" class="mode-badge">View mode</span><button id="habit-edit" class="icon-button edit-toggle" type="button" aria-label="Edit tracked habits" aria-pressed="false"><partial name="_EditToggleIcons" /></button></div>
+        </div>
+    }
+
+
+    <div id="habit-empty" class="habit-empty" hidden>
+        <h2 class="h4">Set up this month's habits</h2><p>Use habits from a previous month, or start a fresh set. Only definitions and conditions are copied; daily results stay in their original month.</p>
+        <div class="d-flex justify-content-center flex-wrap gap-2"><button id="habit-import" class="btn btn-outline-primary" type="button">Use a previous month</button><button id="habit-fresh" class="btn btn-primary" type="button">Start a fresh set of habits</button></div>
+        <button id="habit-legacy" class="btn btn-link mt-2" type="button">Archived templates</button>
+    </div>
+    <details id="habit-recovery" class="alert alert-warning" hidden><summary>Unconfirmed habit changes</summary><p>Your last attempted habit change is kept in this tab. Review it against the saved tracker; nothing is submitted automatically.</p><p id="habit-recovery-titles"></p><button id="habit-review-draft" class="btn btn-outline-primary" type="button">Review changes</button><button id="habit-discard-draft" class="btn btn-danger" type="button">Discard changes</button></details>
+    <p id="habit-edit-window" class="small text-muted"></p>
+    <div class="d-flex justify-content-end mb-2"><button id="habit-add" class="btn btn-primary" type="button" hidden>+ Add habit</button></div>
+    <div id="habit-grid" class="habit-grid-scroll"></div>
+    <div class="habit-legend" id="habit-legend" hidden><span class="habit-success">✓ Success</span><span class="habit-failure">× Not completed</span><span class="text-muted">− Not applicable</span><span class="text-muted">&mdash; Not tracked</span><span id="habit-blank-key">Blank = not recorded</span></div>
+    <dialog id="habit-dialog" class="planner-dialog habit-dialog" aria-labelledby="habit-dialog-title"></dialog>
+    <noscript><p>Enable JavaScript to use the habit tracker.</p></noscript>
+</section>
+@section Scripts { <script src="~/js/planner-entries.js" asp-append-version="true"></script><script src="~/js/habits.js" asp-append-version="true"></script> }

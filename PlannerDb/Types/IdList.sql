@@ -1,0 +1,1 @@
+CREATE TYPE [Planning].[IdList] AS TABLE ([Id] INT NOT NULL PRIMARY KEY);

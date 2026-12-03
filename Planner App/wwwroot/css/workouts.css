@@ -1,0 +1,777 @@
+/* Strength logging, set tables, workout/history pickers, cardio surfaces and the floating rest timer. Class changes from workouts.js control edit, lock and timer presentation. */
+
+/* Three workout-start choices; tablet rules below stack them into one column. */
+.workout-start-options {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:1.2rem;
+    margin:2rem 0 3rem;
+}
+.workout-start-card {
+    text-align:left;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:.65rem;
+    border:1px solid var(--planner-border);
+    background:white;
+    border-radius:.8rem;
+    padding:1.5rem;
+    transition:background .15s, transform .15s;
+    color:var(--planner-ink);
+}
+.workout-start-card:hover {
+    background:#f1f7f1;
+    transform:translateY(-2px);
+}
+.workout-start-card h2 {
+    font-size:1.35rem;
+    margin:0;
+}
+.workout-start-card p {
+    color:var(--planner-muted);
+    margin:0;
+    flex:1;
+}
+.workout-start-card .action-link {
+    margin-top:auto;
+}
+.workout-start-card:focus-visible {
+    outline:3px solid #80ac97;
+    outline-offset:3px;
+}
+/* Recent-log links and their date/status metadata. */
+.recent-workouts {
+    max-width:850px;
+}
+.recent-workout {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:1rem;
+    padding:1rem 0;
+    text-decoration:none;
+    color:var(--planner-ink);
+    border-bottom:1px solid var(--planner-border);
+}
+.session-card .session-card-details {
+    display:flex;
+    flex-direction:column;
+    gap:.25rem;
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+.session-card-details > span {
+    font-size:.85rem;
+    color:var(--planner-muted);
+}
+.recent-workouts > .action-link {
+    display:inline-block;
+    margin-top:.85rem;
+}
+/* Log/history titles and edit-mode controls; is-editing swaps exercise titles for selectors. */
+.workout-heading, .workout-history-heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:1rem;
+}
+.workout-heading h1 {
+    font-weight:750;
+    letter-spacing:-.03em;
+    overflow-wrap:anywhere;
+}
+.workout-headline {
+    display:flex;
+    align-items:baseline;
+    gap:.35rem;
+    min-width:0;
+}
+.workout-headline:has(input) {
+    flex:1;
+}
+.workout-headline:has(input) h1 {
+    width:100%;
+}
+#workout-app .workout-headline:has(input) #workout-rename-title {
+    display:none;
+}
+#workout-app .workout-edit-only {
+    display:none;
+}
+#workout-app.is-editing .workout-edit-only {
+    display:block;
+}
+#workout-app.is-editing #workout-title:hover {
+    background:#e9f2e9;
+    border-radius:.4rem;
+    cursor:text;
+}
+#workout-app.is-editing .workout-exercise-heading h2 {
+    display:none;
+}
+.workout-title-input {
+    font-size:1.8rem;
+    font-weight:700;
+}
+/* Routine association, local start/finish clocks and elapsed-duration panel. */
+.workout-meta {
+    background:var(--planner-surface);
+    border:1px solid var(--planner-border);
+    border-radius:.8rem;
+    padding:1.4rem;
+    margin-top:1.3rem;
+}
+.workout-link-row {
+    display:flex;
+    align-items:center;
+    gap:1rem;
+    margin-bottom:1.2rem;
+}
+/* The source is read-only provenance; long routine names wrap within the metadata panel. */
+#workout-source {
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+.workout-link-row > span, .workout-duration > span {
+    font-size:.82rem;
+    color:var(--planner-muted);
+}
+.workout-times {
+    display:flex;
+    flex-wrap:wrap;
+    gap:1.25rem;
+    align-items:flex-end;
+    margin-bottom:1rem;
+}
+.workout-times input {
+    width:10rem;
+}
+.workout-duration {
+    display:flex;
+    flex-direction:column;
+    gap:.5rem;
+    padding-bottom:.5rem;
+    min-width:7rem;
+}
+.workout-duration strong {
+    font-size:1.35rem;
+}
+#finish-workout {
+    margin-left:auto;
+}
+/* Save/lock announcements are kept beside the log controls. */
+.workout-save-row {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:.4rem;
+    padding:1rem 0;
+}
+#workout-save-status {
+    color:var(--planner-green);
+    font-size:.85rem;
+    margin:0;
+}
+/* Two-column exercise cards on wide screens; the empty prompt spans both columns. */
+#workout-items {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    /* Equal implicit rows keep a standalone Add exercise card as tall as a real card. */
+    grid-auto-rows:1fr;
+    gap:1.3rem;
+}
+#workout-items > .schedule-empty {
+    grid-column:1/-1;
+}
+/* Exercise-card surface and heading, reserving room for the item menu. */
+.workout-exercise {
+    min-width:0;
+    border:1px solid var(--planner-border);
+    border-top:3px solid var(--planner-gym);
+    background:white;
+    border-radius:.65rem;
+    padding:1.2rem;
+}
+.workout-exercise-heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:.6rem;
+}
+.workout-exercise-heading > div {
+    flex:1;
+    min-width:0;
+}
+.workout-exercise-heading h2 {
+    margin:.4rem 0 1rem;
+    font-size:1.25rem;
+    overflow-wrap:anywhere;
+}
+.workout-exercise-select {
+    margin:.4rem 0 1rem;
+}
+/* Reveal exercise actions on hover or keyboard focus; touch overrides keep them visible. */
+.workout-item-menu {
+    opacity:0;
+}
+.workout-exercise:hover .workout-item-menu, .workout-exercise:focus-within .workout-item-menu {
+    opacity:1;
+}
+.workout-item-menu:focus-visible {
+    opacity:1;
+}
+/* Set-count and weight-mode controls wrap above the set table. */
+.workout-exercise-controls {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:.7rem;
+    margin-bottom:1rem;
+    font-size:.8rem;
+}
+.workout-exercise-controls label:first-child {
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+}
+.workout-exercise-controls select {
+    width:4.5rem;
+}
+/* Fixed-layout repetitions/weight table with aligned columns and separate row surfaces. */
+.workout-set-table {
+    width:100%;
+    table-layout:fixed;
+    border-collapse:separate;
+    border-spacing:0;
+    border:1px solid var(--planner-border);
+    border-radius:.5rem;
+    overflow:hidden;
+}
+.workout-set-table th, .workout-set-table td {
+    text-align:center;
+    border-bottom:1px solid var(--planner-border);
+    padding:.4rem;
+}
+.workout-set-table thead th {
+    background:#f4f6f2;
+    color:var(--planner-muted);
+    font-size:.8rem;
+}
+.workout-set-table th:first-child {
+    width:3.2rem;
+    font-weight:650;
+    font-size:.8rem;
+}
+.workout-set-table td {
+    border-left:1px solid var(--planner-border);
+}
+/* Compact numeric editors hide spinner widgets and show focus, invalid and read-only states. */
+.workout-set-table input {
+    width:100%;
+    min-width:0;
+    text-align:center;
+    border:1px solid transparent;
+    border-radius:.3rem;
+    background:transparent;
+    padding:.4rem .1rem;
+    -moz-appearance:textfield;
+}
+.workout-set-table input::-webkit-inner-spin-button, .workout-set-table input::-webkit-outer-spin-button {
+    -webkit-appearance:none;
+    margin:0;
+}
+.workout-set-table input:focus {
+    outline:2px solid var(--planner-green);
+    background:white;
+}
+.workout-set-table input:invalid {
+    border-color:#bc4545;
+}
+.workout-set-table input:disabled {
+    color:var(--planner-ink);
+    opacity:1;
+}
+/* Warm background distinguishes kilograms from the repetitions row. */
+.workout-weight-row {
+    background:#faf3ec;
+}
+.workout-weight-row td, .workout-weight-row th {
+    border-bottom:0;
+}
+/* Workout/template picker width, scrolling results and selectable rows. */
+.workout-dialog {
+    width:min(600px,calc(100vw - 2rem));
+}
+.workout-picker-results {
+    display:flex;
+    flex-direction:column;
+    gap:.65rem;
+    margin:1rem 0;
+    max-height:50vh;
+    overflow-y:auto;
+}
+.workout-picker-row {
+    display:flex;
+    flex-direction:column;
+    gap:.3rem;
+    padding:1rem;
+    text-align:left;
+    border:1px solid var(--planner-border);
+    border-left:3px solid var(--planner-gym);
+    border-radius:.45rem;
+    background:#fcf8f4;
+    color:var(--planner-ink);
+}
+.workout-picker-row strong {
+    overflow-wrap:anywhere;
+}
+.workout-picker-row.session-card {
+    flex-direction:row;
+    justify-content:space-between;
+    align-items:center;
+    gap:1rem;
+}
+.workout-picker-row:hover {
+    background:#f6ece2;
+}
+.workout-picker-row:not(.session-card) span:not(.routine-type) {
+    color:var(--planner-muted);
+    font-size:.8rem;
+}
+/* History heading, source filters and scrollable multi-exercise checkbox choices. */
+.workout-history-heading {
+    margin-bottom:1.5rem;
+}
+.history-filter {
+    display:grid;
+    grid-template-columns:minmax(12rem,18rem) minmax(12rem,1fr) auto;
+    gap:1rem;
+    align-items:start;
+}
+.history-filter > div {
+    min-width:0;
+}
+.history-filter > button {
+    justify-self:start;
+    /* Align the action with the select beneath its label. */
+    margin-top:2rem;
+}
+/* Chips share one fixed-height search control. Long selections scroll horizontally,
+   so adding or removing exercises never moves the checkbox list or results below it. */
+.exercise-selection-bar {
+    display:flex;
+    align-items:center;
+    height:3rem;
+    min-width:0;
+    border:1px solid #ced4da;
+    border-radius:.375rem;
+    background:#fff;
+}
+.exercise-selection-bar:focus-within {
+    border-color:#86b7fe;
+    box-shadow:0 0 0 .25rem rgba(13,110,253,.25);
+}
+.exercise-selection-bar > input {
+    flex:1 1 6rem;
+    min-width:6rem;
+    width:0;
+    height:100%;
+    border:0;
+    background:transparent;
+}
+.exercise-selection-bar > input:focus {
+    box-shadow:none;
+}
+.history-selected {
+    display:flex;
+    flex:0 1 auto;
+    max-width:65%;
+    min-width:0;
+    align-items:center;
+    gap:.35rem;
+    overflow-x:auto;
+    white-space:nowrap;
+    scrollbar-width:thin;
+}
+.history-selected:not(:empty) {
+    padding-left:.25rem;
+}
+.exercise-chip {
+    flex:0 0 auto;
+    min-height:2.25rem;
+    padding:.2rem .6rem;
+    border-radius:1.5rem;
+    white-space:nowrap;
+}
+/* Client validation floats above the page without changing exercise-card positions. */
+.workout-validation {
+    position:fixed;
+    z-index:1060;
+    top:max(1rem,env(safe-area-inset-top));
+    left:50%;
+    transform:translateX(-50%);
+    width:calc(100% - 2rem);
+    max-width:42rem;
+    max-height:35vh;
+    overflow:auto;
+    box-shadow:0 .25rem .8rem rgba(0,0,0,.16);
+}
+#workout-items input[aria-invalid="true"] {
+    outline:2px solid #b02a37;
+    outline-offset:1px;
+}
+.history-exercise-checks {
+    max-height:180px;
+    overflow:auto;
+    margin-top:.7rem;
+    padding:.5rem;
+    background:#fff;
+    border:1px solid var(--planner-border);
+    border-radius:.4rem;
+}
+.history-exercise-checks label {
+    margin-bottom:.4rem;
+}
+/* Repetitions/kilograms legend and matching table swatches. */
+.history-legend {
+    display:flex;
+    flex-wrap:wrap;
+    gap:1rem;
+    margin-top:1.5rem;
+    font-size:.8rem;
+    color:var(--planner-muted);
+}
+.history-legend span {
+    display:flex;
+    align-items:center;
+    gap:.4rem;
+}
+.history-legend i {
+    width:.8rem;
+    height:.8rem;
+    display:inline-block;
+    border:1px solid var(--planner-border);
+}
+.reps-swatch {
+    background:#fff;
+}
+.weight-swatch {
+    background:#faf0e5;
+}
+/* Session lists and comparisons keep all columns within a keyboard-scrollable region. */
+.session-history-scroll {
+    max-width:100%;
+    overflow-x:auto;
+    overscroll-behavior-x:contain;
+}
+.session-history-table {
+    min-width:40rem;
+}
+.session-history-table td:first-child {
+    white-space:nowrap;
+}
+.session-history-table td {
+    overflow-wrap:anywhere;
+}
+.session-history-table td:nth-child(2) {
+    min-width:12rem;
+}
+.session-history-scroll:focus-visible, .workout-history-scroll:focus-visible {
+    outline:2px solid var(--planner-green);
+    outline-offset:2px;
+}
+/* Comparison table scrolls inside its panel rather than widening the entire page. */
+.workout-history-scroll {
+    max-height:65vh;
+    overflow:auto;
+    border:1px solid var(--planner-border);
+    border-radius:.5rem;
+}
+.workout-history-table {
+    border-collapse:separate;
+    border-spacing:0;
+    min-width:100%;
+}
+.workout-history-table th, .workout-history-table td {
+    padding:.6rem .65rem;
+    text-align:center;
+    border-right:1px solid var(--planner-border);
+    border-bottom:1px solid var(--planner-border);
+    min-width:55px;
+}
+/* Sticky comparison headings stay above body cells while scrolling vertically. */
+.workout-history-table thead {
+    position:sticky;
+    top:0;
+    z-index:3;
+}
+.workout-history-table thead th {
+    background:#ecf2ec;
+    font-size:.82rem;
+}
+.workout-history-table thead tr:first-child th {
+    font-size:.9rem;
+}
+/* Sticky date column stays visible during horizontal scrolling; the header intersection gets the highest table z-index. */
+.workout-history-table .history-date {
+    position:sticky;
+    left:0;
+    min-width:185px;
+    max-width:220px;
+    text-align:left;
+    background:white;
+    z-index:2;
+}
+.workout-history-table thead .history-date {
+    background:#ecf2ec;
+    z-index:4;
+}
+/* Workout links and metadata in the frozen date column. */
+.history-date a {
+    color:var(--planner-green);
+    font-weight:700;
+    white-space:nowrap;
+}
+.history-date span, .history-date small {
+    display:block;
+    margin-top:.3rem;
+    font-weight:400;
+    color:var(--planner-muted);
+    font-size:.78rem;
+    overflow-wrap:anywhere;
+}
+.workout-history-table .history-measure {
+    font-size:.75rem;
+    color:var(--planner-muted);
+    min-width:55px;
+}
+/* Comparison row colours, exercise boundaries and grey cells for exercises absent from a workout. */
+.history-weights {
+    background:#faf0e5;
+}
+.history-reps {
+    background:#fff;
+}
+.workout-history-table .exercise-boundary {
+    border-left:2px solid #c9d5cd;
+}
+.workout-history-table .history-blank {
+    background:#f1f3f1;
+}
+/* History pagination wraps when many pages are displayed. */
+#history-pages .pagination {
+    flex-wrap:wrap;
+}
+/* Devices without hover keep item action triggers visible instead of requiring a hover gesture. */
+@media (hover:none) {
+    .workout-item-menu {
+        opacity:1;
+    }
+}
+/* Compact workout/history layout: stack cards and filters, reduce set-table spacing and narrow the sticky date column. */
+@media (max-width:991px) {
+    .workout-start-options {
+        grid-template-columns:1fr;
+    }
+    #workout-items {
+        grid-template-columns:1fr;
+    }
+    .workout-start-card {
+        padding:1.25rem;
+    }
+}
+/* Both history forms use the same reading order on phones and small tablets. */
+@media (max-width:767px) {
+    .history-filter {
+        grid-template-columns:minmax(0,1fr);
+    }
+    .history-filter > button {
+        margin-top:0;
+    }
+    .workout-picker-row.session-card {
+        flex-direction:column;
+        align-items:flex-start;
+    }
+}
+/* Compact workout/history layout: stack cards and filters, reduce set-table spacing and narrow the sticky date column. */
+@media (max-width:575px) {
+    .workout-history-heading {
+        align-items:flex-start;
+        flex-direction:column;
+    }
+    .workout-meta {
+        padding:1rem;
+    }
+    .workout-link-row {
+        align-items:flex-start;
+        flex-direction:column;
+        gap:.5rem;
+    }
+    .workout-times {
+        gap:1rem;
+    }
+    .workout-times > div:has(input) {
+        flex:1;
+        min-width:100px;
+    }
+    .workout-times input {
+        width:100%;
+    }
+    #finish-workout {
+        margin-left:0;
+    }
+    .workout-exercise {
+        padding:.9rem;
+    }
+    .workout-set-table td {
+        padding:.3rem .15rem;
+    }
+    .workout-set-table th:first-child {
+        width:2.8rem;
+    }
+    .workout-set-table input {
+        font-size:16px;
+    }
+    .workout-history-table .history-date {
+        min-width:120px;
+        max-width:135px;
+    }
+    .workout-history-table th, .workout-history-table td {
+        padding:.5rem .4rem;
+        min-width:48px;
+    }
+    .recent-workout {
+        align-items:flex-start;
+        flex-direction:column;
+    }
+}
+/* Strength/Cardio switch and cardio form/history surfaces. */
+.workout-kind-switch {
+    display:flex;
+    gap:.4rem;
+}
+.cardio-panel {
+    border:1px solid #dce3ec;
+    border-radius:1rem;
+    padding:1.5rem;
+    background:#fff;
+    margin:1.2rem 0;
+}
+#cardio-start {
+    max-width:560px;
+}
+.cardio-history td {
+    padding:1rem .7rem;
+    vertical-align:middle;
+}
+.cardio-history th {
+    white-space:nowrap;
+}
+#start-activity {
+    margin-bottom:.6rem
+}
+/* Later log-layout refinements reserve exercise-control space between view and edit modes. */
+.workout-kind-filter {
+    max-width:18rem;
+}
+.workout-exercise-heading {
+    min-height:58px;
+}
+/* Set-count and weight-mode controls wrap above the set table. */
+.workout-exercise-controls {
+    min-height:44px;
+}
+/* Use visibility rather than removal here to keep exercise cards steady when edit mode changes. */
+.workout-exercise .workout-edit-only {
+    display:block!important;
+    visibility:hidden;
+}
+#workout-app.is-editing .workout-exercise .workout-edit-only {
+    visibility:visible;
+}
+.workout-exercise-heading > div {
+    position:relative;
+}
+.workout-exercise-heading > div:first-child > div.workout-edit-only {
+    position:absolute;
+    inset:0;
+}
+/* Rest-duration input group beside each exercise. */
+.workout-rest-fields {
+    display:flex;
+    align-items:center;
+    gap:.3rem;
+}
+.workout-rest-fields label {
+    margin:0;
+}
+.workout-rest-fields input {
+    width:4.2rem;
+}
+/* Floating rest timer stays above page content and clear of phone safe-area insets. */
+.workout-rest-timer {
+    position:fixed;
+    bottom:max(1rem,env(safe-area-inset-bottom));
+    right:max(1rem,env(safe-area-inset-right));
+    z-index:1040;
+    display:flex;
+    align-items:center;
+    gap:1.5rem;
+    max-width:calc(100vw - 2rem);
+    background:#fff;
+    border:2px solid var(--planner-green);
+    border-radius:.8rem;
+    padding:.75rem 1rem;
+    box-shadow:0 5px 24px #17211f30;
+}
+.workout-rest-timer span[data-rest-label] {
+    display:block;
+    color:var(--planner-muted);
+    font-size:.8rem;
+    overflow-wrap:anywhere;
+}
+.workout-rest-timer strong {
+    display:block;
+    font-size:2rem;
+    line-height:1.2;
+    font-variant-numeric:tabular-nums;
+}
+/* Completion feedback flashes the timer border unless reduced motion is requested. */
+.rest-ready {
+    background:#e7f2e9;
+    animation:rest-flash 1.5s ease-in-out infinite;
+}
+/* Rest-ready border animation used only after the countdown finishes. */
+@keyframes rest-flash {
+    50% {
+        border-color:transparent;
+    }
+}
+/* Respect reduced-motion preferences by removing animated or translated feedback. */
+@media(prefers-reduced-motion:reduce) {
+    .rest-ready {
+        animation:none;
+    }
+}
+
+/* Edit mode replaces the empty-log action with the exercise insertion card. */
+#workout-app.is-editing .workout-empty-state {
+    display:none;
+}
+/* Session metadata stays available on demand without another line below the title. */
+.workout-session-details { margin-top:.75rem; }
+.workout-session-details summary { cursor:pointer; margin:0; font-size:.85rem; }
+.workout-session-details p { margin:.5rem 0 0; }
+/* Explicit tenth-kilometre controls replace native thousandth-step spinners on this field only. */
+#cardio-distance { appearance:textfield; -moz-appearance:textfield; }
+#cardio-distance::-webkit-inner-spin-button, #cardio-distance::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+
+#workout-add-bottom { min-height: 12rem; }
+
+.decimal-stepper { display:inline-flex; align-items:stretch; max-width:100%; }
+.decimal-stepper input { min-width:0; width:6em; appearance:textfield; }
+.decimal-stepper input::-webkit-inner-spin-button { appearance:none; }
+.decimal-stepper button,[data-distance-step] { touch-action:manipulation; }

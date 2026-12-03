@@ -1,0 +1,18 @@
+<!--
+Planner.slnx
+Solution membership for the two web hosts, shared libraries, account console and SQL schema project.
+Planner.Deployment and Tests executables are built/run separately; a solution build does not execute
+their checks.
+-->
+<Solution>
+  <Project Path="Planner App/Planner App.csproj" />
+  <Project Path="Planner.Api/Planner.Api.csproj" />
+  <Project Path="Planner.Business/Planner.Business.csproj" />
+  <Project Path="Planner.DataAccess/Planner.DataAccess.csproj" />
+  <Project Path="PlannerDb/PlannerDb.sqlproj" Id="cb71eff9-8e11-4ef7-bd02-af3ec2e2b26c">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="Planner.Identity/Planner.Identity.csproj" />
+  <Project Path="Planner.Accounts/Planner.Accounts.csproj" />
+</Solution>

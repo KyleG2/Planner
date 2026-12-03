@@ -1,0 +1,18 @@
+@model Planner_App.Models.Printing.PrintFailurePage
+@{
+    ViewData["Title"] = "Print preview unavailable";
+    ViewData["PageClass"] = "print-workspace";
+}
+@section Head {
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="stylesheet" href="~/css/planner-print.css" asp-append-version="true" />
+}
+<section class="print-panel print-controls">
+    <h1>Print preview unavailable</h1>
+    <p role="alert">@Model.Message</p>
+    <a class="btn btn-outline-secondary" href="@Model.BackUrl">Back to planner</a>
+    @if (Model.SignIn)
+    {
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login" asp-route-reauthenticate="true" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Sign in again</a>
+    }
+</section>

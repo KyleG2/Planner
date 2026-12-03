@@ -1,0 +1,8 @@
+@*
+Planner App/Views/Routines/Unavailable.cshtml
+Routine load failure page. RoutinesController supplies status, explanation and a safe Back
+destination when the API cannot provide a details model.
+*@
+@{ ViewData["Title"] = "Routine unavailable"; }
+<a class="back-link" href="@ViewData["BackUrl"]">&larr; Back</a>
+<section class="empty-state mt-4"><h1>Routine unavailable</h1><p>@ViewData["Message"]</p><a class="btn btn-primary" asp-action="Search">Search routines</a></section>

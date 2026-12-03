@@ -1,0 +1,27 @@
+/* Shared semantic roles, last in the cascade. Labels and status text carry meaning independently of colour. */
+:root {
+ --plan-routine:#83a997;--plan-routine-surface:#eff5ef;
+ --plan-todo:#9381ad;--plan-todo-surface:#f8f4fc;
+ --plan-event:#759dbb;--plan-event-surface:#f1f7fc;
+ --plan-task:#baa66d;--plan-task-surface:#fcf8ed;--plan-danger:#b02a37;
+}
+.routine-chip,.day-routine-entry .routine-card,.plan-type-routine {border-left-color:var(--plan-routine);background:var(--plan-routine-surface)}
+.calendar-entry-chip,.day-entry-card,.todo-card,.plan-type-todo {border-left-color:var(--plan-todo);background:var(--plan-todo-surface)}
+.calendar-entry-chip.type-A,.day-entry-card.type-A,.plan-type-event {border-left-color:var(--plan-event);background:var(--plan-event-surface)}
+.calendar-entry-chip.type-T,.day-entry-card.type-T,.plan-type-task {border-left-color:var(--plan-task);background:var(--plan-task-surface)}
+.btn-outline-primary {
+ --bs-btn-color:var(--planner-green);--bs-btn-border-color:var(--planner-green);
+ --bs-btn-hover-color:#fff;--bs-btn-hover-bg:var(--planner-green);--bs-btn-hover-border-color:var(--planner-green);
+ --bs-btn-active-color:#fff;--bs-btn-active-bg:var(--planner-green-dark);--bs-btn-active-border-color:var(--planner-green-dark);
+}
+.btn-danger,.btn-outline-danger {--bs-btn-border-color:var(--plan-danger);--bs-btn-hover-bg:var(--plan-danger);--bs-btn-hover-border-color:var(--plan-danger)}
+.inline-plan-controls {display:flex;flex-wrap:wrap;gap:.45rem;align-items:end;padding:.65rem 0;flex-basis:100%;min-width:0}
+.inline-plan-controls label {font-size:.8rem;max-width:9rem}
+.inline-plan-controls input[type=number] {width:4rem}
+.inline-plan-controls input[type=time] {width:8rem}
+.entry-item-input:has(.inline-plan-controls) {flex-wrap:wrap}
+.inline-timing-status {flex-basis:100%;overflow-wrap:anywhere}
+#plan-overdue {border:1px solid var(--planner-border);border-radius:.6rem;padding:.7rem}
+#plan-overdue li {margin-top:.3rem}
+#plan-overdue time {font-size:.85rem;color:var(--bs-secondary-color)}
+@media(max-width:600px){.inline-plan-controls {gap:.35rem}.inline-plan-controls .btn{min-height:36px}}

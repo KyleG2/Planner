@@ -1,0 +1,56 @@
+@*
+Planner App/Views/Workouts/Log.cshtml
+Strength start/log shell with initial options and an optional saved workout. workouts.js owns local
+edits and serialized saves; catalogue/rest helpers must load first.
+*@
+@model Planner_App.Models.Workouts.WorkoutLogPage
+@using System.Text.Json
+@{ ViewData["Title"]=Model.Workout?.Header.Title??"Log a workout"; }
+<section id="workout-app" data-mode="@(Model.Workout is null?"start":"log")">
+    @Html.AntiForgeryToken()
+    @* Initial options/log state is read once; workouts.js keeps active edits separate from later save acknowledgements. *@
+    <script type="application/json" id="workout-bootstrap">@Html.Raw(JsonSerializer.Serialize(Model,new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+    <div class="details-toolbar">
+        <a class="back-link" href="@ViewData["BackUrl"]">&larr; @ViewData["BackLabel"]</a>
+        @if(Model.Workout is not null){<div class="edit-toolbar edit-mode-control"><span id="workout-mode" class="mode-badge">Log mode</span><button type="button" id="workout-edit-toggle" class="icon-button edit-toggle" aria-label="Edit workout layout" aria-pressed="false"><partial name="_EditToggleIcons" /></button></div>}
+    </div>
+    <div id="workout-error" class="alert alert-danger" role="alert" hidden><span></span> <a href="" class="alert-link">Reload</a></div>
+    <div id="workout-validation" class="alert alert-danger workout-validation" role="alert" hidden></div>
+    <div id="workout-notice" class="alert alert-info" role="status" hidden></div>
+    @if(Model.Workout is null)
+    {
+        <partial name="_WorkoutKind" />
+        <h1>Log a workout</h1>
+        <div class="workout-start-options">
+            <button type="button" class="workout-start-card" data-start="routine"><h2>Use a gym routine</h2><span class="action-link">Choose a routine &rarr;</span></button>
+            <button type="button" class="workout-start-card" data-start="empty"><h2>Start from scratch</h2><span class="action-link">Start a workout &rarr;</span></button>
+            <button type="button" class="workout-start-card" data-start="previous"><h2>Use a previous workout</h2><span class="action-link">Choose a workout &rarr;</span></button>
+        </div>
+        <section class="recent-workouts" aria-labelledby="recent-heading">
+            <h2 id="recent-heading" class="h4">Recent workouts</h2>
+            <div id="recent-workouts" aria-live="polite"></div>
+            <a class="action-link" asp-action="Previous" asp-route-kind="strength">View all sessions</a>
+        </section>
+    }
+    else
+    {
+        <div class="workout-heading"><div class="workout-headline"><h1 id="workout-title" tabindex="-1">@Model.Workout.Header.Title</h1><button type="button" id="workout-rename-title" class="icon-button editable-title" aria-label="Rename workout" title="Rename workout" hidden><partial name="_EditToggleIcons" /></button></div><button type="button" class="icon-button root-menu-trigger" id="workout-menu" aria-label="Workout options" aria-haspopup="menu" aria-expanded="false">&hellip;</button></div>
+        <div class="workout-meta"><div class="workout-link-row"><span>Started from</span><span id="workout-source" class="text-muted"></span></div>
+            <div class="workout-times"><div><label for="workout-started" class="form-label">Started</label><input id="workout-started" class="form-control" type="time" required /></div><div><label for="workout-finished" class="form-label">Finished</label><input id="workout-finished" class="form-control" type="time" /></div><div class="workout-duration"><span>Duration</span><strong id="workout-duration"></strong></div><button class="btn btn-primary" type="button" id="finish-workout">Finish workout</button></div>
+            <p class="small text-muted mb-0">A finish time earlier than the start is treated as the following day. The workout date is set automatically.</p>
+            <details class="workout-session-details"><summary>Session details</summary><p id="workout-date" class="small text-muted"></p><p id="workout-lock-status" class="small text-muted"></p></details>
+        </div>
+        <div class="workout-save-row"><p id="workout-save-status" role="status" aria-live="polite">All changes saved.</p></div>
+        <div id="workout-items"></div>
+        <aside id="workout-rest-timer" class="workout-rest-timer" aria-label="Rest timer" hidden><div><span data-rest-label></span><strong data-rest-value role="timer" aria-live="off"></strong><span data-rest-status class="visually-hidden" role="status"></span></div><button type="button" class="btn-close" data-rest-close aria-label="Dismiss rest timer"></button></aside>
+    }
+    <dialog id="workout-dialog" class="planner-dialog workout-dialog" aria-labelledby="workout-dialog-title"></dialog>
+    <noscript><p class="alert alert-info">Enable JavaScript to log workouts.</p></noscript>
+</section>
+@section Scripts{
+    @* The log module calls both helpers while mounting its selectors and timer. *@
+    <script src="~/js/exercise-catalogue.js" asp-append-version="true"></script>
+    <script src="~/js/workout-rest.js" asp-append-version="true"></script>
+    <script src="~/js/planner-entries.js" asp-append-version="true"></script>
+    <script src="~/js/workouts.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,63 @@
+/* Shared Garden journal finishes. Keep semantic routine/to-do/event/status fills and dense data
+   layouts in their feature styles; these rules unify the app frame and ordinary controls/surfaces. */
+:root {
+    --bs-body-color:var(--planner-ink);
+    --bs-body-bg:var(--planner-paper);
+    --bs-border-color:var(--planner-border);
+    --bs-secondary-color:var(--planner-muted);
+    --bs-link-color:var(--planner-green);
+    --bs-link-hover-color:var(--planner-green-dark);
+    --bs-link-color-rgb:35,107,84;
+    --bs-link-hover-color-rgb:22,76,59;
+    --bs-border-radius:.65rem;
+}
+.page-shell h1 { font-family:Georgia,"Times New Roman",serif; font-weight:400; letter-spacing:-.03em; overflow-wrap:anywhere; }
+.planner-icon { flex:none; vertical-align:middle; }
+/* The navbar and footer are paper surfaces; the leaf is also visible when signed out. */
+.planner-navbar { background:var(--planner-paper); border-bottom:1px solid var(--planner-border); padding:.9rem 0; }
+.planner-navbar .navbar-brand { display:inline-flex; align-items:center; gap:.6rem; white-space:nowrap; font-size:1.4rem; font-weight:500; letter-spacing:-.035em; }
+.planner-navbar .navbar-brand .planner-icon { color:var(--planner-green); width:1.35rem; height:1.35rem; }
+.planner-navbar .nav-link { color:var(--planner-muted); font-size:.9rem; }
+.planner-navbar .nav-link:hover,.planner-navbar .nav-link:focus-visible { color:var(--planner-green-dark); }
+.planner-navbar .dropdown-menu { --bs-dropdown-bg:var(--planner-paper); --bs-dropdown-border-color:var(--planner-border); --bs-dropdown-link-hover-bg:var(--planner-surface); --bs-dropdown-link-active-bg:var(--planner-green); padding:.4rem; box-shadow:0 6px 22px #263f2a12; }
+.planner-navbar .dropdown-item { border-radius:.35rem; padding:.5rem .8rem; }
+.planner-navbar .signout-button { border-color:transparent; background:transparent; color:var(--planner-muted); }
+.planner-navbar .signout-button:hover { color:var(--planner-green-dark); background:var(--planner-surface); }
+.planner-navbar .navbar-toggler { border-color:var(--planner-border); }
+.footer { background:var(--planner-paper); border-color:var(--planner-border) !important; padding:1.2rem 0; font-size:.85rem; color:var(--planner-muted); }
+/* Match ordinary form controls and selection states to the green actions, including Bootstrap
+   toggles that would otherwise retain the template's blue active state. */
+.btn { border-radius:.6rem; }
+.btn-outline-secondary { --bs-btn-color:var(--planner-green-dark); --bs-btn-border-color:#9ba58c; --bs-btn-hover-bg:var(--planner-surface); --bs-btn-hover-color:var(--planner-green-dark); --bs-btn-hover-border-color:var(--planner-green); --bs-btn-active-bg:var(--planner-green); --bs-btn-active-color:#fff; --bs-btn-active-border-color:var(--planner-green); }
+.nav-pills { --bs-nav-pills-link-active-bg:var(--planner-green); }
+.form-control,.form-select { background-color:var(--planner-paper); border-color:#bfc5b0; border-radius:.6rem; }
+.form-control:focus,.form-select:focus { background-color:var(--planner-paper); }
+.form-check-input:checked { background-color:var(--planner-green); border-color:var(--planner-green); }
+.form-check-input:focus { border-color:var(--planner-green); box-shadow:0 0 0 .2rem #236b542e; }
+.form-range { accent-color:var(--planner-green); }
+/* Neutral panels gain the same paper surface and softer corners as the homepage. Explicit
+   semantic card classes are absent so their category and validation colours survive. */
+.card,.workout-start-card,.draft-node,.habit-day-card { background-color:var(--planner-paper); border-color:var(--planner-border); border-radius:1rem; }
+.workout-start-card:hover { background:var(--planner-surface); }
+.search-panel { border-color:var(--planner-border); border-radius:.9rem; }
+.planner-dialog,.modal-content { background:var(--planner-paper); border-color:var(--planner-border); }
+.planner-menu { background:var(--planner-paper); }
+.planner-help { background:var(--planner-paper); color:var(--planner-green-dark); }
+.planner-help-popup { background:var(--planner-paper); border-color:var(--planner-border); color:var(--planner-ink); }
+@media(max-width:991px) {
+    .planner-navbar .nav-link { font-size:1rem; }
+    #planner-navigation .dropdown-menu { background:var(--planner-surface); }
+}
+@media print {
+    body { background:#fff; background-image:none; }
+}
+
+.planner-navbar :is(.nav-link,.dropdown-item,.navbar-brand,.navbar-toggler,.signout-button):is(:hover,:focus-visible) {
+    background:var(--planner-surface);
+    color:var(--planner-green-dark);
+    border-radius:.6rem;
+}
+.planner-navbar :focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.planner-navbar [aria-current="location"] { text-decoration:underline; text-underline-offset:.3em; }
+
+.routine-heading > div > h1[tabindex="0"] { cursor:text; overflow-wrap:anywhere; }

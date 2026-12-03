@@ -1,0 +1,20 @@
+CREATE SECURITY POLICY [PlanningInternal].[PlanHistoryOwnerPolicy]
+ADD FILTER PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[DailyPlanHistory],
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[DailyPlanHistory] AFTER INSERT,
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[DailyPlanHistory] AFTER UPDATE,
+ADD FILTER PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PlannedWorkoutSessions],
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PlannedWorkoutSessions] AFTER INSERT,
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PlannedWorkoutSessions] AFTER UPDATE,
+ADD FILTER PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PermanentListDates],
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PermanentListDates] AFTER INSERT,
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PermanentListDates] AFTER UPDATE,
+ADD FILTER PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[AppointmentTransfers],
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[AppointmentTransfers] AFTER INSERT,
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[AppointmentTransfers] AFTER UPDATE,
+ADD FILTER PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PlanHistoryProgress],
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PlanHistoryProgress] AFTER INSERT,
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[PlanHistoryProgress] AFTER UPDATE,
+ADD FILTER PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[RetiredPlanSources],
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[RetiredPlanSources] AFTER INSERT,
+ADD BLOCK PREDICATE [PlanningInternal].[OwnerPredicate]([OwnerId]) ON [Planning].[RetiredPlanSources] AFTER UPDATE
+WITH(STATE=ON);

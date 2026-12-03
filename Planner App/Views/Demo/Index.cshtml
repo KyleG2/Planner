@@ -1,0 +1,55 @@
+@* Public portfolio entry. Mutations use antiforgery-protected forms; each visitor gets private data. *@
+@model Planner_App.Controllers.DemoController.DemoInput
+@inject Planner.Identity.Demos.DemoOptions Demo
+@{ ViewData["Title"] = "Try Planner"; ViewData["PageClass"] = "demo-entry-page"; }
+<section class="demo-entry" aria-labelledby="demo-title">
+  <div class="demo-entry-intro">
+    <h1 id="demo-title">Try Planner</h1>
+    <p class="demo-entry-lead">Plan a day, build routines, track habits and log workouts. Start with examples you can make your own.</p>
+    @if (Context.Request.Query["expired"] == "true")
+    { <p class="alert alert-info" role="status">Your demo has ended. You can start again with fresh examples.</p> }
+    @if (Context.Request.Query["ended"] == "true")
+    { <p class="alert alert-info" role="status">Your demo has ended. You can start again whenever you like.</p> }
+    @if (Context.Request.Query["retry"] == "true")
+    { <p class="alert alert-warning" role="status">The request could not be confirmed. Try again to open your demo. Your changes are replaced only when the fresh planner is ready.</p> }
+    @if (Context.Request.Query["endRetry"] == "true")
+    {
+        <p class="alert alert-info" role="status">@(User.Identity?.IsAuthenticated == true
+            ? "Your demo is still open. You can try End demo again, or keep exploring."
+            : "Your demo has ended. You can start again with fresh examples.")</p>
+    }
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a class="btn btn-primary demo-primary-action" href="/Plans/Day">Continue to planner</a>
+        @if (Planner.Identity.Demos.DemoTicket.IsDemo(User))
+        { <a class="demo-secondary-action" asp-action="Restart">Restart demo...</a> }
+    }
+    else
+    {
+        <form asp-action="Start" method="post" data-demo-submit data-busy-label="Preparing your planner...">
+            <input asp-for="CreationToken" type="hidden" />
+            <button class="btn btn-primary demo-primary-action" type="submit">Try demo</button>
+        </form>
+        <p class="demo-no-account">No account or password needed.</p>
+    }
+    @if (!string.IsNullOrEmpty(Demo.SourceUrl))
+    { <p class="mt-4 mb-0"><a href="@Demo.SourceUrl" target="_blank" rel="noopener noreferrer">View the source on GitHub</a></p> }
+  </div>
+  <aside class="demo-entry-details" aria-labelledby="demo-expect-title">
+    <h2 id="demo-expect-title">Your own temporary planner</h2>
+    <p>Explore freely. Other visitors get their own planner, and your changes stay in this demo.</p>
+    <dl class="demo-session-facts">
+        <div><dt>Without activity</dt><dd>@Demo.IdleMinutes minutes</dd></div>
+        <div><dt>Maximum session</dt><dd>@(Demo.LifetimeMinutes == 120 ? "2 hours" : $"{Demo.LifetimeMinutes} minutes")</dd></div>
+    </dl>
+    <p>Changes are discarded when you end or restart the demo, or when it expires. Use fictional information while exploring.</p>
+    <h3>A few things to try</h3>
+    <ul>
+        <li>Tick off a task in your Day Plan.</li>
+        <li>Use the pencil button to edit a routine.</li>
+        <li>Log a habit or explore workout history.</li>
+    </ul>
+  </aside>
+</section>
+
