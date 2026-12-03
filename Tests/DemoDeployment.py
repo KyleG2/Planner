@@ -101,7 +101,7 @@ class DeploymentBoundary(unittest.TestCase):
             (base / 'admin.private.json').write_text(json.dumps(state))
             with patch.object(module, 'CONFIG', base), patch.object(module, 'APP', base), patch.object(module, 'root_only'), \
                  patch.object(module, 'require_patched_runtime'), patch.object(module, 'publish_schema') as publish, \
-                 patch.object(module, 'command') as command:
+                 patch.object(module, 'command') as command, patch('builtins.print'):
                 module.database_command('sql-test', release, package)
                 self.assertEqual([call.args[2] for call in command.call_args_list[:-1]], ['create', 'init-identity', 'check'])
                 acceptance = command.call_args_list[-1]

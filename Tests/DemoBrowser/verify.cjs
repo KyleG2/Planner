@@ -14,6 +14,7 @@ async function reply(event,sid,status,body,type='application/json',headers=[]){a
 async function redirect(event,sid,where){return reply(event,sid,303,'','text/plain',[{name:'Location',value:where}]);}
 async function serve(event,sid){
  const url=new URL(event.request.url),p=url.pathname;
+ if(p==='/Account/Login')return reply(event,sid,200,html('login'),'text/html');
  if(url.origin!==origin)return command('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'},sid);
  if(event.request.method==='POST'){
   if(p==='/Demo/Activity')return reply(event,sid,200,{endsAtUtc:new Date(Date.now()+1800000).toISOString(),expiresAtUtc:new Date(Date.now()+7200000).toISOString()});
@@ -61,6 +62,16 @@ async function run(){
  const target=await command('Target.createTarget',{url:'about:blank'});session=(await command('Target.attachToTarget',{targetId:target.targetId,flatten:true})).sessionId;
  await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Fetch.enable',{patterns:[{urlPattern:'*'}]});
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'(()=>{const original=setInterval;window.setInterval=(fn,delay,...args)=>{if(delay===60000)window.__demoPoll=fn;return original(fn,delay,...args);};})();'});
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:900,deviceScaleFactor:1,mobile:false});
+ await visit('/Account/Login','document.querySelector("input[type=password]")');
+ await snapshot('login-desktop');
+ check(await js('document.querySelector("h1").textContent'),'Welcome back','Normal users retain the login page');
+ check(await js(`document.querySelector('a[href="https://demo.kylesplanner.co.uk/Demo"]')?.textContent`),'Try demo','Login offers the separate demo host');
+ check(await js('document.querySelector("form").getAttribute("action")'),'/Account/Login','Normal login still posts to the normal account endpoint');
+ const initialStatus=html('active').match(/id="demo-session-status"[^>]*>([^<]+)<\/span>/)[1];
+ check(initialStatus,'Your changes are private and temporary.','Server-rendered banner matches the active client message');
+ check(html('idle-warning').includes('more minutes without activity.'),true,'Initial idle warning is rendered before JavaScript');
+ check(html('absolute-warning').includes('reaches its time limit'),true,'Initial absolute warning is rendered before JavaScript');
  for(const width of [1440,768,390,320]){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
   await visit('/Demo','document.querySelector("[data-demo-submit]")&&window.PlannerUi');
@@ -90,6 +101,10 @@ async function run(){
  await until('document.querySelector(".demo-session-bar")&&window.PlannerDemoSession');
  check(await js(`document.querySelectorAll('.demo-session-actions form[action="/Demo/End"]').length`),1,'End action stays in the session bar');
  check(await js(`document.querySelector('#planner-navigation form[action="/Demo/End"]')`),null,'No duplicate hidden End action');
+ await js('window.bannerMutations=0;window.bannerObserver=new MutationObserver(()=>window.bannerMutations++);window.bannerObserver.observe(document.querySelector("#demo-session-status"),{childList:true,characterData:true,subtree:true})');
+ await js('window.__demoPoll()');await new Promise(resolve=>setTimeout(resolve,100));
+ check(await js('window.bannerMutations'),0,'An unchanged status poll leaves banner text untouched');
+ await js('window.bannerObserver.disconnect()');
  await js('localStorage.setItem("planner.test-draft","keep this");document.body.insertAdjacentHTML("beforeend",\'<textarea id="demo-test-editor">A note being edited</textarea>\');document.querySelector("#demo-test-editor").focus()');
  mode='idle';await js('window.__demoPoll()');await until('document.querySelector(".demo-session-bar").dataset.state==="warning"');
  check(await js('document.activeElement.id'),'demo-test-editor','Expiry warning does not steal focus');

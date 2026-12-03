@@ -24,5 +24,21 @@ window.PlannerCalendarNavigation = (() => {
             day.bankHolidayName ? "Bank holiday: " + day.bankHolidayName : "",
             day.historyStatus === "Unavailable" ? "History unavailable" : ""].filter(Boolean).join(", ");
     }
-    return Object.freeze({ monthOf, context, monthUrl, dayUrl, dayLabel });
+    // Both calendar passes share one limit: routines and other entries occupy the same three
+    // slots. Rebuild the preview after entries load instead of appending a second allowance.
+    function preview(day, entries = []) {
+        const escape = value => String(value ?? "").replace(/[&<>"']/g, char =>
+            ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+        const plans = [
+            ...(day.routines || []).map(routine => ({ ...routine, kind:"routine" })),
+            ...entries.map(entry => ({ ...entry, kind:"entry" }))
+        ];
+        const hidden = Math.max(0, plans.length - 3);
+        const html = plans.slice(0, 3).map(plan => plan.kind === "routine"
+            ? `<span class="routine-chip ${plan.typeCode === "Gym" ? "gym" : "regular"}">${escape(plan.name)}</span>`
+            : `<span class="calendar-entry-chip type-${escape(plan.type)} ${plan.isActive ? "" : "entry-inactive"}">${plan.time ? escape(plan.time.slice(0, 5)) + " " : ""}${escape(plan.title)}</span>`).join("")
+            + (hidden ? `<span class="more-routines">+ ${hidden} more ${hidden === 1 ? "plan" : "plans"}</span>` : "");
+        return { html, total:plans.length, hidden };
+    }
+    return Object.freeze({ monthOf, context, monthUrl, dayUrl, dayLabel, preview });
 })();

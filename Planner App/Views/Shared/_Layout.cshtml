@@ -101,11 +101,18 @@ marker lets site.js clear private browser drafts after an account change.
     </header>
     @if (Context.Items[Planner.Identity.Demos.DemoTicket.ContextKey] is Planner.Identity.Demos.DemoSession demo)
     {
+        var clock = Context.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
+        var remaining = Math.Max(0, (int)Math.Ceiling((demo.EndsAtUtc - clock.GetUtcNow()).TotalMinutes));
+        var absolute = demo.ExpiresAtUtc <= demo.EndsAtUtc;
+        var minuteLabel = remaining == 1 ? "minute" : "minutes";
+        var message = remaining > 5 ? "Your changes are private and temporary."
+            : absolute ? $"Your demo reaches its time limit in about {remaining} {minuteLabel}. You can then start a fresh demo."
+            : $"Your demo will end after about {remaining} more {minuteLabel} without activity.";
         <aside class="container mt-3 d-print-none" aria-label="Demo session">
-            <div class="demo-session-bar" data-state="active">
+            <div class="demo-session-bar" data-state="@(remaining <= 5 ? "warning" : "active")">
                 <div class="demo-session-message">
                     <strong class="demo-badge">Demo</strong>
-                    <span id="demo-session-status" role="status" data-ends-at="@demo.EndsAtUtc.ToString("O")">Your changes are temporary. @DemoOptions.IdleMinutes minutes without activity; @DemoOptions.LifetimeMinutes minutes maximum.</span>
+                    <span id="demo-session-status" role="status" data-ends-at="@demo.EndsAtUtc.ToString("O")">@message</span>
                 </div>
                 <div class="demo-session-actions">
                     <a class="btn btn-sm btn-outline-secondary" asp-controller="Demo" asp-action="Restart">Restart demo...</a>

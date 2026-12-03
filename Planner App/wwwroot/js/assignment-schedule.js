@@ -168,6 +168,24 @@ window.PlannerSchedule = (() => {
             return true;
         }};
     }
+    // Stage creation-page scheduling only after Save schedule. The page's Save changes still
+    // publishes the whole item; Cancel/Escape use the shared unsaved-change guard.
+    function editDraft(initial, context, options = {}) {
+        const parent = ui().captureDialog();
+        const close = () => parent ? parent.restore() : ui().close();
+        let editor;
+        const dialog = ui().showDialog(options.title || "Scheduling",
+            '<p>Save this schedule to your draft. Use Save changes when the item is ready.</p><div data-assignment></div>',
+            ui().cancel + '<button class="btn btn-primary" type="submit" data-entry-write>Save schedule</button>', () => {
+                if (!editor.validate() || !dialog.querySelector("form").reportValidity()) return;
+                if (editor.dirty) options.save?.(editor.read());
+                close();
+            }, { local:true, onCancel:close });
+        editor = mount(dialog.querySelector("[data-assignment]"), initial, context, options);
+        ui().guardDraft(dialog, editor.read, close);
+        ui().focusDialog('[data-schedule="repeat"]');
+        return dialog;
+    }
     async function open(kind,id,options={}) {
         const [snapshot,context]=await Promise.all([ui().request("/Plans/Assignment?"+new URLSearchParams({kind,id})),ui().request("/Entries/Context")]);
         const parent=ui().captureDialog(),label=snapshot.type==="P"?"Schedule reminders":"Add to schedule";
@@ -180,5 +198,5 @@ window.PlannerSchedule = (() => {
         editor=mount(dialog.querySelector("[data-assignment]"),snapshot.schedule,context,{...options,series:snapshot.isScheduled !== false && ["R","T"].includes(snapshot.type),saved:snapshot.schedule,completedThroughDate:snapshot.completedThroughDate});
         ui().guardDraft(dialog,editor.read,()=>parent?parent.restore():ui().close());
     }
-    return {mount,open,fromEntry,describe,ruleMatches};
+    return {mount,open,editDraft,fromEntry,describe,ruleMatches};
 })();

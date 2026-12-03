@@ -4,7 +4,10 @@ AccountController login form. the API validates credentials and issues the share
 a local return URL are supplied by LoginInput.
 *@
 @model Planner_App.Controllers.AccountController.LoginInput
-@{ ViewData["Title"] = "Sign in"; }
+@{
+    ViewData["Title"] = "Sign in";
+    var demo = Context.RequestServices.GetService(typeof(Planner.Identity.Demos.DemoOptions)) as Planner.Identity.Demos.DemoOptions;
+}
 <section class="mx-auto card shadow-sm p-4 p-md-5 mt-5" style="max-width:460px">
     <h1 class="h2 mb-2">Welcome back</h1>
     <form asp-action="Login" method="post">
@@ -15,4 +18,11 @@ a local return URL are supplied by LoginInput.
         <button class="btn btn-primary w-100" type="submit">Sign in</button>
     </form>
     <p class="text-muted small mt-4 mb-0">Accounts are provided by your planner administrator. Contact them if you need access or a new password.</p>
+    @if (!string.IsNullOrEmpty(demo?.EntryUrl))
+    {
+        <div class="border-top mt-4 pt-4">
+            <a class="btn btn-outline-primary w-100" href="@demo.EntryUrl">Try demo</a>
+            <p class="text-muted small mt-2 mb-0">Explore a private, temporary planner with sample data. No account needed.</p>
+        </div>
+    }
 </section>

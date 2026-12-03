@@ -85,6 +85,7 @@ separate services, users, SQL logins, database and protection keys. Only the dem
 published; the API and database remain private.
 
 - [Command-by-command demo deployment guide](deploy/demo/RUNBOOK.md)
+- [Normal login and the separate demo subdomain](deploy/demo/LOGIN-INTEGRATION.md)
 - [Hosting arrangement and budget](docs/Public-demo-hosting.md)
 - [Demo behaviour, sample data and local review](docs/Demo-samples-and-lifecycle-2026-12-02.md)
 - [Repository review and publication checklist](docs/Repository-review-2026-12-02.md)
@@ -92,6 +93,11 @@ published; the API and database remain private.
 Public release is pending review and explicit approval. The build workflow has no server
 credentials or automatic publication step. The server needs current .NET/ASP.NET Core 10
 security patches; demo services require at least 10.0.13 before starting.
+
+The prepared shared entry keeps the normal account login at `kylesplanner.co.uk`, with **Try
+demo** linking to `demo.kylesplanner.co.uk`. Normal and demo accounts retain separate databases,
+runtime identities and login keys. The existing October persistent deployment needs a reviewed
+data-preserving upgrade before this routing change; adding a demo link does not migrate it.
 
 ## Development approach
 

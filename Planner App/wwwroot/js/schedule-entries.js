@@ -40,14 +40,13 @@
     // multi-day list navigation.
     function render() {
         if (!calendar || current.selecting) return;
-        root.querySelectorAll(".calendar-entry-chip, .entry-more").forEach(e => e.remove());
         root.querySelectorAll("a.calendar-day").forEach(cell => {
             const date = new URL(cell.href).searchParams.get("date"), entries = calendar.items.filter(e => e.date === date);
             const day = current.state.days.find(d => d.date === date);
-            const routineCount = day?.routines.length || 0;
             const holder = cell.querySelector(".calendar-routines");
-            holder.insertAdjacentHTML("beforeend", entries.slice(0, 2).map(e => `<span class="calendar-entry-chip type-${e.type} ${e.isActive ? "" : "entry-inactive"}">${e.time ? `${ui.time(e.time)} ` : ""}${esc(e.title)}</span>`).join("") + (entries.length > 2 ? `<span class="more-routines entry-more">+${entries.length - 2} more plans</span>` : ""));
-            const count = routineCount + entries.length;
+            const preview = PlannerCalendarNavigation.preview(day, entries);
+            holder.innerHTML = preview.html;
+            const count = preview.total;
             cell.querySelector(".compact-count").textContent = count ? count + (count === 1 ? " plan" : " plans") : "";
             cell.setAttribute("aria-label", PlannerCalendarNavigation.dayLabel(day, count));
         });

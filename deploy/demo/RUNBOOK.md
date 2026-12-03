@@ -296,6 +296,10 @@ resource limits against measured headroom rather than assuming the VPS has 8 GB.
 
 ## 9. Open employer access — final approval required
 
+For the shared login entry and demo subdomain, first follow [login integration](LOGIN-INTEGRATION.md).
+It stages host/URL configuration separately and requires acceptance of the persistent application's
+data-preserving upgrade before changing the main domain to normal sign-in.
+
 After Kyle approves the protected preview, remove only the demo site's `basic_auth` block,
 validate and reload Caddy again. Confirm a fresh private browser can reach Try demo without
 credentials, the personal planner remains private, and no demo edit appears in another visitor's

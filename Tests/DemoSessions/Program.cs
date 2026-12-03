@@ -102,6 +102,17 @@ try
         }
     }
     Check(!DemoOptions.Read(new ConfigurationBuilder().Build()).Enabled, "demo is disabled by default");
+    var portal = DemoOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
+        ["PlannerDemo:EntryUrl"]="https://demo.kylesplanner.co.uk/Demo",
+        ["PlannerDemo:SignInUrl"]="https://kylesplanner.co.uk/Account/Login"
+    }).Build());
+    Check(!portal.Enabled && portal.EntryUrl=="https://demo.kylesplanner.co.uk/Demo", "a normal login can link to the demo without enabling demo authentication");
+    foreach(var key in new[]{"EntryUrl","SignInUrl"})
+        foreach(var value in new[]{"/Demo","http://demo.kylesplanner.co.uk/Demo","javascript:alert(1)","https://person:secret@demo.kylesplanner.co.uk/","https://demo.kylesplanner.co.uk/#fragment"})
+        {
+            try { DemoOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {{"PlannerDemo:"+key,value}}).Build()); throw new Exception("Unsafe portal link accepted"); }
+            catch(InvalidOperationException) { checks++; }
+        }
     foreach (var name in new[] { "PlannerDb", "Demo", "Planner_Demo_Backup", "Planner_DemoTest_backup" }) Check(!DemoOptions.IsDemoDatabase(name), "ordinary database rejected: " + name);
     Check(DemoOptions.IsDemoDatabase("Planner_Demo") && DemoOptions.IsDemoDatabase("Planner_DemoTest"), "dedicated names accepted");
     foreach (var setting in new[] { ("ConnectionStrings:PlannerDb", "Server=unused;Database=PlannerDb"), ("ConnectionStrings:PlannerIdentity", "Server=unused;Database=PlannerDb"), ("PlannerDemo:IdleMinutes", "121"), ("PlannerDemo:MaximumSessions", "0"), ("PlannerDemo:SourceUrl", "https://github.com.evil.example/repo") })

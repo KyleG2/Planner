@@ -84,6 +84,7 @@
 }
 /* Calendar outer boundary; clipped corners contain the day-cell backgrounds. */
 .calendar-grid {
+    grid-auto-rows:1fr;
     border-top:1px solid var(--planner-border);
     border-left:1px solid var(--planner-border);
     border-radius:.8rem;
@@ -168,6 +169,7 @@
 .calendar-routines {
     display:flex;
     flex-direction:column;
+    flex:1;
     gap:.22rem;
     margin-top:.25rem;
 }
@@ -194,6 +196,15 @@
 .more-routines {
     color:var(--planner-muted);
     font-size:.7rem;
+    margin-top:auto;
+}
+/* One common chip height keeps mixed routine/task days compact and aligned. */
+.calendar-routines > .routine-chip,
+.calendar-routines > .calendar-entry-chip {
+    font-size:.7rem;
+    line-height:1.35;
+    padding:.22rem .35rem;
+    flex-shrink:0;
 }
 .compact-count {
     display:none;

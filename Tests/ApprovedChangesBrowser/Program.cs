@@ -27,7 +27,7 @@ var app=builder.Build();
 app.Use(async(c,next)=>{c.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,"changes-test-user")],"Fixture"));await next();});
 app.UseRouting();app.UseAuthorization();app.UseEndpoints(r=>r.MapControllerRoute("default","{controller=Home}/{action=Index}/{id?}"));
 var pipeline=((IApplicationBuilder)app).Build();
-foreach(var (route,name) in new[]{("/Todos/Create","todos"),("/Routines/Create","routine-create"),("/Routines/Details/3","empty-routine"),("/Drafts/Edit?kind=R&sourceId=1","draft"),("/Drafts/Edit?kind=E&type=S","single-draft"),("/Workouts/Log/1","workout"),("/Plans/Day","day-plan"),("/Settings","settings"),("/Todos/Details/1?returnUrl=%2FTodos%2FSearch%3Fname%3DPhone","todo-detail"),("/Todos/Details/2","completed-list"),("/Todos/Details/3","empty-list"),("/Habits/Log?year=2026&month=11","habits")}){
+foreach(var (route,name) in new[]{("/Schedule","calendar"),("/Todos/Create","todos"),("/Routines/Create","routine-create"),("/Routines/Details/3","empty-routine"),("/Drafts/Edit?kind=R&sourceId=1","draft"),("/Drafts/Edit?kind=E&type=S","single-draft"),("/Workouts/Log/1","workout"),("/Plans/Day","day-plan"),("/Settings","settings"),("/Todos/Details/1?returnUrl=%2FTodos%2FSearch%3Fname%3DPhone","todo-detail"),("/Todos/Details/2","completed-list"),("/Todos/Details/3","empty-list"),("/Habits/Log?year=2026&month=11","habits")}){
     await using var scope=app.Services.CreateAsyncScope();using var body=new MemoryStream();
     var context=new DefaultHttpContext{RequestServices=scope.ServiceProvider};
     context.Request.Method="GET";context.Request.Scheme="https";context.Request.Host=new HostString("changes.fixture");
@@ -38,10 +38,18 @@ foreach(var (route,name) in new[]{("/Todos/Create","todos"),("/Routines/Create",
     Console.WriteLine("Rendered "+name);
 }
 sealed class FixtureResponses:HttpMessageHandler{
+    static object[] CalendarDays()=>Enumerable.Range(0,42).Select(i=>{
+        var date=new DateOnly(2026,10,26).AddDays(i);
+        var count=i switch{0=>6,1=>0,2=>2,3=>3,4=>1,5=>0,6=>3,_=>1};
+        return (object)new{date,isHoliday=i==8,isWorkday=i%7<5&&i!=8,manualHoliday=false,workdayOverride=(bool?)null,
+            bankHolidayName=i==8?"A longer bank holiday name to exercise calendar sizing":null,canEdit=true,historyStatus="Live",
+            routines=Enumerable.Range(0,count).Select(n=>new{id=100+i*10+n,name="Routine "+(n+1),typeCode=n%2==0?"Regular":"Gym",createdOnUtc="2026-10-01T00:00:00Z",manualDateCount=0}).ToArray(),excludedRoutines=Array.Empty<object>()};
+    }).ToArray();
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){
         if(request.Method!=HttpMethod.Get)throw new Exception("Fixture renderer attempted a mutation");
         object result=request.RequestUri!.AbsolutePath switch{
-            "/api/schedule"=>new {month="2026-11-01",today="2026-11-24",maxDate="2028-11-30",settings=new {bankHolidaysAreDaysOff=false,bankHolidayRegion="scotland",workWeekMask=31,version="AAAAAAAAAAE="},days=Array.Empty<object>(),managedRoutines=Array.Empty<object>()},
+            "/api/schedule"=>new {month="2026-11-01",today="2026-11-24",maxDate="2028-11-30",settings=new {bankHolidaysAreDaysOff=false,bankHolidayRegion="scotland",workWeekMask=31,version="AAAAAAAAAAE="},days=CalendarDays(),managedRoutines=Array.Empty<object>()},
             "/api/entries/2"=>new {entry=new {id=2,title="Shopping checklist",type="R",version="AAAAAAAAAAE=",isScheduled=false,isRecurring=true},
                 context=new {today="2026-11-24",maxDate="2028-11-30",calendarVersion="AAAAAAAAAAE="},isActive=false,isLocked=true,isTemplate=false,
                 items=new[]{new{id=Guid.Parse("f5c9ddb1-1234-4eab-a983-d14f7a79b1e5"),text="Milk",position=1,isChecked=true}}},

@@ -14,12 +14,21 @@ public sealed class DemoOptions
     public int MaximumSessions { get; set; } = 20;
     public string TimeZoneId { get; set; } = "Europe/London";
     public string? SourceUrl { get; set; }
+    /// <summary>Optional demo landing URL shown on the normal account login page.</summary>
+    public string? EntryUrl { get; set; }
+    /// <summary>Optional normal account login URL offered from the separate demo website.</summary>
+    public string? SignInUrl { get; set; }
 
     /// <summary>Loads settings and fails closed if an enabled demo targets an ordinary database.</summary>
     public static DemoOptions Read(IConfiguration configuration)
     {
         var options = new DemoOptions();
         configuration.GetSection("PlannerDemo").Bind(options);
+        foreach (var (name, value) in new[] { (nameof(EntryUrl), options.EntryUrl), (nameof(SignInUrl), options.SignInUrl) })
+            if (!string.IsNullOrEmpty(value) &&
+                (!Uri.TryCreate(value, UriKind.Absolute, out var link) || link.Scheme != "https" ||
+                 !string.IsNullOrEmpty(link.UserInfo) || !string.IsNullOrEmpty(link.Fragment)))
+                throw new InvalidOperationException($"PlannerDemo:{name} must be an absolute HTTPS URL without credentials or a fragment.");
         if (!options.Enabled) return options;
         if (options.IdleMinutes is < 1 or > 120 || options.LifetimeMinutes is < 1 or > 120
             || options.MaximumSessions is < 1 or > 100)
