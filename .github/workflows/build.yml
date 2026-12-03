@@ -9,6 +9,15 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  deployment-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Linux deployment boundaries and directory permissions
+        run: python3 Tests/DemoDeployment.py
   application:
     runs-on: windows-2025
     timeout-minutes: 30

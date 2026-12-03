@@ -75,6 +75,14 @@ def write_private(path, value, group='root', mode=0o640):
     os.chmod(path, mode)
 
 
+def create_directory(path, mode):
+    # mkdir applies the process umask. Restore the explicit directory policy afterward so
+    # service users can traverse their configuration/certificate paths under umask 0077.
+    # Refuse an existing path rather than changing permissions on an unrelated directory.
+    path.mkdir(mode=mode)
+    os.chmod(path, mode)
+
+
 def sql_connection(user, password, database):
     quoted = '"' + password.replace('"', '""') + '"'
     return f'Server=tcp:localhost,1433;Database={database};User ID={user};Password={quoted};Encrypt=True;TrustServerCertificate=False;Connect Timeout=20'
@@ -165,9 +173,9 @@ def configure(domain, database, source_url, use_existing_sql_admin=False):
     for user in (WEB, API):
         command('useradd', '--system', '--user-group', '--home-dir', '/nonexistent', '--shell', '/usr/sbin/nologin', user)
         command('usermod', '-a', '-G', KEYS, user)
-    CONFIG.mkdir(mode=0o755); STATE.mkdir(mode=0o755)
+    create_directory(CONFIG, 0o755); create_directory(STATE, 0o755)
     for name, group in [('local-ca', 'root'), ('api-tls', API), ('login-keys', KEYS)]:
-        directory = CONFIG / name; directory.mkdir(mode=0o750)
+        directory = CONFIG / name; create_directory(directory, 0o750)
         os.chown(directory, 0, grp.getgrnam(group).gr_gid)
     (STATE / 'keys').mkdir(mode=0o2770)
     os.chown(STATE / 'keys', 0, grp.getgrnam(KEYS).gr_gid); os.chmod(STATE / 'keys', 0o2770)

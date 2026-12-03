@@ -1,5 +1,7 @@
 """Read-only deployment contract checks; never creates users, SQL databases or certificates."""
 import importlib.util
+import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +16,29 @@ spec.loader.exec_module(module)
 
 
 class DeploymentBoundary(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'posix', 'POSIX directory modes require Linux/Unix.')
+    def test_service_directories_keep_their_modes_under_a_private_file_umask(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.umask(0o077)
+            try:
+                for name, mode in [('config', 0o755), ('state', 0o755), ('api-tls', 0o750), ('login-keys', 0o750)]:
+                    path = Path(directory) / name
+                    module.create_directory(path, mode)
+                    self.assertEqual(stat.S_IMODE(path.stat().st_mode), mode)
+                private_file = Path(directory) / 'credential'
+                private_file.write_text('example')
+                self.assertEqual(stat.S_IMODE(private_file.stat().st_mode), 0o600)
+            finally:
+                os.umask(previous)
+
+    def test_directory_creation_does_not_adopt_or_chmod_an_existing_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            with patch.object(module.os, 'chmod') as chmod:
+                with self.assertRaises(FileExistsError):
+                    module.create_directory(target, 0o755)
+                chmod.assert_not_called()
+
     def test_runtime_guard_rejects_an_old_or_missing_shared_framework(self):
         for output in ['Microsoft.NETCore.App 10.0.13 [path]\nMicrosoft.AspNetCore.App 10.0.12 [path]',
                        'Microsoft.NETCore.App 10.0.13 [path]',

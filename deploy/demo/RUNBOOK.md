@@ -229,7 +229,31 @@ validate TLS without `-k`; an unauthenticated 401/405 can be expected, depending
 HTTP methods. `journalctl` shows startup errors. Resolve TLS, permission, cleanup or repeated
 worker errors before public routing. API and SQL listeners must remain non-public.
 
-## 8. Add a password-protected preview — approval required
+### Configuration file errors and repeated restarts
+
+If both demo services restart with `api.private.json`/`web.private.json` reported missing,
+stop only those services and inspect the file/directory metadata (not credential contents).
+The first prepared helper used `mkdir(mode=...)` under umask 0077 without restoring the intended
+directory permissions. That made the parent directories root-only, so the service accounts
+could not see their existing files. Current source applies the intended directory modes explicitly.
+
+For an existing installation affected by that helper, repair only these directory modes:
+
+```bash
+sudo systemctl stop planner-demo-web planner-demo-api
+sudo stat -c '%a %U:%G %n' /etc/planner-demo /var/lib/planner-demo /etc/planner-demo/api.private.json /etc/planner-demo/web.private.json
+sudo chmod 0755 /etc/planner-demo /var/lib/planner-demo
+sudo chmod 0750 /etc/planner-demo/api-tls /etc/planner-demo/login-keys
+sudo -u planner-demo-api python3 -c 'import json; json.load(open("/etc/planner-demo/api.private.json")); print("API configuration readable")'
+sudo -u planner-demo-web python3 -c 'import json; json.load(open("/etc/planner-demo/web.private.json")); print("Website configuration readable")'
+```
+
+After both readability checks succeed, start the two demo services and inspect current logs.
+Keep individual configuration/private key files restricted to their existing root/service
+owners. Recreating configuration, restoring a database or changing private planner services
+is not part of this repair.
+
+## 8. Add a password-protected preview - approval required
 
 This stage needs ownership of the domain, reviewed public bindings and an approved firewall/DNS
 change. Buy `kylesplanner.co.uk` only after checking availability and the actual renewal total.
