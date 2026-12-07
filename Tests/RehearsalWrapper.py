@@ -3,10 +3,13 @@ import hashlib
 import importlib.util
 import json
 import os
+import pwd
+import stat
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 if sys.platform == 'win32':
     raise SystemExit('Rehearsal wrapper checks run on Linux.')
@@ -36,6 +39,28 @@ def kit():
 
 
 class RehearsalWrapper(unittest.TestCase):
+    def test_world_readable_sql_parent_gets_private_rehearsal_directories(self):
+        root = Path(tempfile.mkdtemp(prefix='planner-rehearsal-dirs-'))
+        backup_parent = root / 'backup'
+        data_parent = root / 'data'
+        backup_parent.mkdir(mode=0o750)
+        data_parent.mkdir(mode=0o755)
+        backup_base = backup_parent / 'planner-rehearsals'
+        data_base = data_parent / 'planner-rehearsals'
+        user = pwd.getpwuid(os.getuid())
+        original = module.safe_directory
+
+        def local_owner(path, owner, private=False):
+            return original(path, os.getuid() if owner == 0 else owner, private)
+
+        with patch.object(module, 'BACKUP_BASE', backup_base), patch.object(module, 'DATA_DIRECTORY', data_parent), \
+             patch.object(module, 'DATA_BASE', data_base), patch.object(module, 'safe_directory', side_effect=local_owner), \
+             patch.object(module.os, 'chown'):
+            target, backup, data = module.create_rehearsal_directories(user)
+        self.assertTrue(target.endswith('_CopyTest'))
+        for path in (backup_base, data_base, backup, data):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700)
+
     def test_verified_kit_is_accepted(self):
         directory, digest = kit()
         module.verify_kit(directory, digest, owner=os.getuid())

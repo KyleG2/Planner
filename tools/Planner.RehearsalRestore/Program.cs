@@ -30,12 +30,12 @@ try
     if (!OperatingSystem.IsWindows())
     {
         if (!backupDirectory.StartsWith("/var/opt/mssql/backup/planner-rehearsals/", StringComparison.Ordinal) ||
-            dataDirectory != "/var/opt/mssql/data")
+            !dataDirectory.StartsWith("/var/opt/mssql/data/planner-rehearsals/", StringComparison.Ordinal))
             throw new SafeError("Rehearsal files must use the reviewed SQL Server directories.");
         const UnixFileMode shared = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
                                     UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
-        if ((File.GetUnixFileMode(backupDirectory) & shared) != 0)
-            throw new SafeError("The backup directory is not private.");
+        if ((File.GetUnixFileMode(backupDirectory) & shared) != 0 || (File.GetUnixFileMode(dataDirectory) & shared) != 0)
+            throw new SafeError("The rehearsal directories are not private.");
     }
     if (Directory.EnumerateFileSystemEntries(backupDirectory).Any())
         throw new SafeError("Use a new empty backup directory.");

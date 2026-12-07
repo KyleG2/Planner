@@ -17,6 +17,7 @@ OLD_RELEASE = Path('/opt/planner/releases/planner-day-plan-review-20261011')
 OLD_SCHEMA = 'c6c2526b5bfea9d434787abf82d79d2fe954d221cd06dedde4ed59c9a19577c5'
 BACKUP_BASE = Path('/var/opt/mssql/backup/planner-rehearsals')
 DATA_DIRECTORY = Path('/var/opt/mssql/data')
+DATA_BASE = DATA_DIRECTORY / 'planner-rehearsals'
 
 
 def fail(message):
@@ -108,25 +109,29 @@ def admin_environment():
     return environment
 
 
-def create_backup_directory(mssql):
+def create_rehearsal_directories(mssql):
     safe_directory(BACKUP_BASE.parent, 0)
-    if DATA_DIRECTORY.is_symlink() or not DATA_DIRECTORY.is_dir():
-        fail('The SQL data directory is missing or linked.')
-    data_info = DATA_DIRECTORY.stat()
-    if data_info.st_uid != mssql.pw_uid or data_info.st_gid != mssql.pw_gid or data_info.st_mode & 0o007:
-        fail('The SQL data directory permissions are unexpected.')
-    if not os.path.lexists(BACKUP_BASE):
-        BACKUP_BASE.mkdir(mode=0o700)
-        os.chown(BACKUP_BASE, mssql.pw_uid, mssql.pw_gid)
-    safe_directory(BACKUP_BASE, mssql.pw_uid, private=True)
+    safe_directory(DATA_DIRECTORY, mssql.pw_uid)
+    for base in (BACKUP_BASE, DATA_BASE):
+        if not os.path.lexists(base):
+            base.mkdir(mode=0o700)
+            os.chown(base, mssql.pw_uid, mssql.pw_gid)
+        safe_directory(base, mssql.pw_uid, private=True)
+        if base.stat().st_gid != mssql.pw_gid:
+            fail('A rehearsal directory has an unexpected group.')
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d_%H%M%S')
     target = 'Planner_Rehearsal_' + stamp + '_CopyTest'
-    directory = BACKUP_BASE / stamp
-    if os.path.lexists(directory):
+    backup_directory = BACKUP_BASE / stamp
+    data_directory = DATA_BASE / stamp
+    if os.path.lexists(backup_directory) or os.path.lexists(data_directory):
         fail('A rehearsal directory with this timestamp already exists.')
-    directory.mkdir(mode=0o700)
-    os.chown(directory, mssql.pw_uid, mssql.pw_gid)
-    return target, directory
+    for directory in (backup_directory, data_directory):
+        directory.mkdir(mode=0o700)
+        os.chown(directory, mssql.pw_uid, mssql.pw_gid)
+        safe_directory(directory, mssql.pw_uid, private=True)
+        if directory.stat().st_gid != mssql.pw_gid:
+            fail('A rehearsal directory has an unexpected group.')
+    return target, backup_directory, data_directory
 
 
 def run_tool(arguments, environment):
@@ -157,10 +162,10 @@ def main():
             fail('A planner backup or maintenance task is running.')
         check_live_state()
         environment = admin_environment()
-        target, backup_directory = create_backup_directory(pwd.getpwnam('mssql'))
+        target, backup_directory, data_directory = create_rehearsal_directories(pwd.getpwnam('mssql'))
         print('Creating a retained, checksum-verified backup and restricted copy.', flush=True)
         run_tool(['/usr/bin/dotnet', str(kit / 'restore/Planner.RehearsalRestore.dll'),
-                  'PlannerDb', target, str(backup_directory), str(DATA_DIRECTORY)], environment)
+                  'PlannerDb', target, str(backup_directory), str(data_directory)], environment)
         print('Restricted copy created. Testing the migration on the copy only.', flush=True)
         run_tool(['/usr/bin/dotnet', str(kit / 'migrate/Planner.RehearsalMigrate.dll'),
                   target, str(kit / 'migration/personal-rehearsal.sql')], environment)

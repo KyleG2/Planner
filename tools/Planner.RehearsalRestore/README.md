@@ -10,8 +10,9 @@ and elevated application SQL logins before making a copy.
 It reads the administrator connection from `PLANNER_ADMIN_CONNECTION` and accepts four arguments:
 source database, new target database, new empty private backup directory, and existing data-file
 directory. On Ubuntu it only accepts source `PlannerDb`, a verified local encrypted SQL
-connection, a directory beneath `/var/opt/mssql/backup/planner-rehearsals/`, and the data directory
-`/var/opt/mssql/data`. On Windows it only accepts a synthetic LocalDB source and target.
+connection, a private directory beneath `/var/opt/mssql/backup/planner-rehearsals/`, and a private
+data directory beneath `/var/opt/mssql/data/planner-rehearsals/`. On Windows it only accepts a
+synthetic LocalDB source and target.
 
 Before using this tool on a real backup, a separate reviewed server wrapper must check the live
 release, SQL service, backup integrity, disk capacity and database-name/file collisions, create
