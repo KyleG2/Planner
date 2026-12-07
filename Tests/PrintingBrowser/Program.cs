@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Planner.Identity.Demos;
 using Planner_App.Clients;
 using Planner_App.Clients.Entries;
 using Planner_App.Controllers;
@@ -19,11 +20,15 @@ builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();builde
 builder.Services.AddControllersWithViews().AddApplicationPart(typeof(PrintController).Assembly);
 var client=new HttpClient(new PrintResponses()){BaseAddress=new Uri("https://print.fixture/")};
 builder.Services.AddSingleton(new PlannerJsonClient(client));builder.Services.AddSingleton(new PlannerEntryApiClient(client));
+builder.Services.AddSingleton(new DemoOptions { Enabled=true });
+var demoSession=new DemoSession(Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow.AddMinutes(-5),DateTimeOffset.UtcNow,DateTimeOffset.UtcNow.AddHours(2),30,"fixture");
+var demoFixture=false;
 var app=builder.Build();
-app.Use(async(c,next)=>{c.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,"print-test-user")],"Fixture"));await next();});
+app.Use(async(c,next)=>{if(demoFixture){c.User=DemoTicket.Create(demoSession);c.Items[DemoTicket.ContextKey]=demoSession;}else c.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,"print-test-user")],"Fixture"));await next();});
 app.UseRouting();app.UseAuthorization();app.UseEndpoints(r=>r.MapControllerRoute("default","{controller=Home}/{action=Index}/{id?}"));
 var pipeline=((IApplicationBuilder)app).Build();
-foreach(var (route,name) in new[]{("/Print/Day?date=2026-11-24","day"),("/Print/Todo/1?date=2026-11-24","todo"),("/Print/Batch?kind=todo&pick=1%7C2026-11-24%7Cfalse","batch-todo"),("/Print/Batch?kind=day&date=2026-11-23","batch-day"),("/Print/Prepare?kind=day&date=2026-11-23","week"),("/Print/Prepare?kind=todo&pick=1%7C2026-11-24%7Cfalse&pick=2%7C%7Ctrue","lists")}){
+foreach(var (route,name) in new[]{("/Print/Day?date=2026-11-24","day"),("/Print/Todo/1?date=2026-11-24","todo"),("/Print/Batch?kind=todo&pick=1%7C2026-11-24%7Cfalse","batch-todo"),("/Print/Batch?kind=day&date=2026-11-23","batch-day"),("/Print/Prepare?kind=day&date=2026-11-23","week"),("/Print/Prepare?kind=todo&pick=1%7C2026-11-24%7Cfalse&pick=2%7C%7Ctrue","lists"),("/Print/Day?date=2026-11-24","demo-day")}){
+ demoFixture=name.StartsWith("demo-",StringComparison.Ordinal);
  await using var scope=app.Services.CreateAsyncScope();using var body=new MemoryStream();
  var context=new DefaultHttpContext{RequestServices=scope.ServiceProvider};
  context.Request.Method="GET";context.Request.Scheme="https";context.Request.Host=new HostString("print.fixture");

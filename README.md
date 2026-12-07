@@ -88,6 +88,7 @@ published; the API and database remain private.
 - [Normal login and the separate demo subdomain](deploy/demo/LOGIN-INTEGRATION.md)
 - [Hosting arrangement and budget](docs/Public-demo-hosting.md)
 - [Demo behaviour, sample data and local review](docs/Demo-samples-and-lifecycle-2026-12-02.md)
+- [Guided demo links](docs/Guided-demo-links.md)
 - [Repository review and publication checklist](docs/Repository-review-2026-12-02.md)
 
 Public release is pending review and explicit approval. The build workflow has no server

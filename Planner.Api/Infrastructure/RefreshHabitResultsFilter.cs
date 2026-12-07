@@ -23,7 +23,8 @@ public sealed class RefreshHabitResultsFilter(HabitService habits, ILogger<Refre
     {
         var result = await next();
         if (result.Exception is not null || !HttpMethods.IsPost(context.HttpContext.Request.Method) ||
-            context.Controller is Controllers.HabitsController || (result.Result as ObjectResult)?.StatusCode >= 400) return;
+            context.Controller is Controllers.HabitsController or Controllers.DemoController or Controllers.AccountController ||
+            (result.Result as ObjectResult)?.StatusCode >= 400) return;
         try { await habits.RefreshAsync(context.HttpContext.RequestAborted); }
         catch (Exception exception)
         {

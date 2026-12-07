@@ -14,6 +14,7 @@ const template=()=>({title:'Morning',type:'Regular',start:null,entry:null,savedE
 let active=template(),rows=new Map(),counter=1,failPublish=false,uncertainPublish=false,failSave=false,workoutSaves=0;
 let settingsSaved=false,settingsFailure=false,renameFailure=false,todoTitle="Phone dentist",listDate=null;
 let referenceFailure=false,scheduleFailure=false;
+let tourFixture=false, tourCheckFailure=false, tourHabitFailure=false, hintFixture=false;
 const referenceOptions=[{id:4,name:'Morning stretch',typeCode:'Regular'},{id:5,name:'Morning walk',typeCode:'Regular'}];
 const workoutHtml=fs.readFileSync(path.join(dir,'workout.html'),'utf8');
 let workout=JSON.parse(workoutHtml.match(/id="workout-bootstrap">([\s\S]*?)<\/script>/)[1]);
@@ -37,10 +38,11 @@ const habitPage={today:'2026-11-24',editableFrom:'2026-11-19',canEditLayout:true
  {id:'recorded',title:'Protein',kind:'number',match:'all',dependencies:[],versions:[]},
  {id:'automatic',title:'Target',kind:'success',match:'all',dependencies:[{kind:'number',habitId:'number',comparison:'over',threshold:'20'}],versions:[{from:'2026-11-01',title:'Target',kind:'success',match:'all',dependencies:[{kind:'workout',workoutKind:'any'}]},{from:'2026-11-24',title:'Target',kind:'success',match:'all',dependencies:[{kind:'number',habitId:'number',comparison:'over',threshold:'20'}]}]}
  ],records:[{habitId:'number',date:'2026-11-23',value:'8',version:version(1)},{habitId:'retired',date:'2026-11-19',value:'22:00',version:version(1)},{habitId:'recorded',date:'2026-11-23',value:'95',version:version(1)}]}};
-function page(name,boot){let html=fs.readFileSync(path.join(dir,name+'.html'),'utf8');if(boot)html=html.replace(/(id="structural-bootstrap">)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(boot)+'$2');return html;}
+function page(name,boot){if(hintFixture && ['calendar','day-plan','habits'].includes(name))name='demo-'+name;let html=fs.readFileSync(path.join(dir,name+'.html'),'utf8');if(boot)html=html.replace(/(id="structural-bootstrap">)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(boot)+'$2');if(tourFixture)html=html.replace('data-planner-demo="false"','data-planner-demo="true"').replace(/(<script src="\/js\/site\.js[^\"]*"><\/script>)/,'$1<script src="/js/demo-tour.js"></script>');return html;}
 async function serve(event){
  const url=new URL(event.request.url),p=url.pathname,body=event.request.postData?JSON.parse(event.request.postData):null;
  if(url.origin!==base)return cdp('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'});
+ if(p==='/Demo/Status'||p==='/Demo/Activity')return send(event,200,{endsAtUtc:new Date(Date.now()+1800000).toISOString(),expiresAtUtc:new Date(Date.now()+7200000).toISOString()});
  if(body)writes.push({path:p,body});
  if(p==='/Entries/Context')return send(event,200,context);
  if(p==='/Schedule')return send(event,200,page('calendar'),'text/html');
@@ -78,6 +80,7 @@ async function serve(event){
   const date=url.searchParams.get('date')||context.today;
   return send(event,200,{...context,date,items:date===context.today?dayItems:[]});
  }
+ if(p==='/Plans/Check')return tourCheckFailure?send(event,409,{detail:'Check rejected'}):send(event,200,{saved:true});
  if(p==='/Plans/Workout')return send(event,200,{id:1});
  if(p==='/Plans/Assignment'&&url.searchParams.get('id')==='2')return send(event,200,{title:'Shopping checklist',version:version(1),calendarVersion:context.calendarVersion,type:'R',isScheduled:false,schedule:{repeat:false,sameTimeEveryDay:true,times:[],dates:[]}});
  if(p==='/Plans/Assignment'&&url.searchParams.get('id')==='3')return send(event,200,{title:'Reading list',version:version(1),calendarVersion:context.calendarVersion,type:'P',isScheduled:false,schedule:assignment});
@@ -97,6 +100,7 @@ async function serve(event){
   draft.state='Discarded';return send(event,200,{saved:true});
  }
  if(p==='/Habits/Month')return send(event,200,habitPage);
+ if(p.startsWith('/Habits/Record/'))return tourHabitFailure?send(event,409,{detail:'Record rejected'}):send(event,200,habitPage);
  if(p==='/Habits/Options')return send(event,200,{entries:[],exercises:[]});
  if(p==='/Habits/Save'){
   if(body.deleteUnusedHabitId){
@@ -580,6 +584,46 @@ async function run(){
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'The compact calendar fits a phone');
  check(await js('document.querySelectorAll(".calendar-day .compact-count")[2].textContent'),'6 plans','Phone counts retain plans hidden by the desktop preview');
+ const expectedHints={'demo-calendar':'Ideas for the schedule','demo-schedule-day':'Ideas for this day','demo-day-plan':'Ideas for your day','demo-routine-search':'Ideas for routines','demo-routine-detail':'Ideas for this routine','demo-todo-search':'Ideas for to-dos','demo-todo-detail':'Ideas for this to-do','demo-habits':'Ideas for habits','demo-workout':'Ideas for this workout'};
+ for(const [name,summary] of Object.entries(expectedHints)){
+  const fixture=page(name);check(fixture.includes(summary),true,'Demo page shows its contextual suggestion: '+name);
+  check(fixture.includes('data-demo-suggestions') && fixture.includes('d-print-none'),true,'Demo suggestion is print-hidden: '+name);
+ }
+ for(const name of ['calendar','day-plan','habits','empty-routine','todo-detail','workout','demo-settings'])check(page(name).includes('data-demo-suggestions'),false,'Normal accounts and unrelated pages have no suggestions: '+name);
+ hintFixture=true;
+ await visit('/Plans/Day','document.querySelector("[data-demo-suggestions]") && document.querySelectorAll(".plan-card").length===3');
+ check(await js('document.querySelector("[data-demo-suggestions]").open'),false,'Contextual suggestions start collapsed');
+ await pointerClick('[data-demo-suggestions] summary');
+ check(await js('document.querySelector("[data-demo-suggestions]").open'),true,'Visitors can open suggestions');
+ check(await js('document.querySelector("[data-demo-suggestions] a").getAttribute("href")'),'/Demo/Guide','Suggestions link to the guide');
+ check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'Open suggestions fit the phone');
+ await js('document.querySelector("[data-demo-suggestions] summary").focus()');
+ check(await js('document.activeElement.matches("[data-demo-suggestions] summary")'),true,'Suggestion summary accepts keyboard focus');
+ await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,text:' ',unmodifiedText:' '});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+ await until('!document.querySelector("[data-demo-suggestions]").open');
+ check(await js('document.querySelector("[data-demo-suggestions]").open'),false,'Suggestions close with the keyboard');
+ hintFixture=false;
+ tourFixture=true;
+ await visit('/Schedule','document.querySelector("#calendar-today") && window.PlannerDemoTour');
+ await js('localStorage.setItem("planner.demo-tour.v1",JSON.stringify({version:1,owner:document.body.dataset.plannerOwner,steps:{}}))');
+ await click('#calendar-today');await until('document.querySelector("#day-plan-app") && document.querySelectorAll(".plan-card").length===3');
+ check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.schedule'),'completed','Opening a calendar day completes the schedule activity');
+ tourCheckFailure=true;await click('[data-plan-check]');await until('document.querySelector("#plan-error").textContent.includes("rejected")');
+ check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.day ?? null'),null,'A rejected completion is not counted');
+ tourCheckFailure=false;await click('[data-plan-check]');await until('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.day==="completed"');
+ check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.day'),'completed','A successful Day Plan check counts');
+ await visit('/Habits/Log?year=2026&month=11','document.querySelector("[data-cell-habit=number] button")');
+ tourHabitFailure=true;await click('[data-cell-habit=number][data-date="2026-11-24"] button');await input('.habit-cell-input','15');await js('document.querySelector(".habit-cell-input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
+ await until('document.body.innerText.includes("Record rejected")');
+ check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.habit ?? null'),null,'A rejected habit value is not counted');
+ tourHabitFailure=false;await js('document.querySelector(".habit-cell-input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
+ await until('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.habit==="completed"');
+ check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.habit'),'completed','A saved habit value counts');
+ await freshDraft();await input('#draft-name','Tour routine');await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');
+ failPublish=true;await click('#draft-publish');await until('document.querySelector("#draft-error").textContent.includes("source changed")');
+ check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.routine ?? null'),null,'A rejected routine publish is not counted');
+ failPublish=false;await click('#draft-publish');await until('document.querySelector("#destination")');
+ check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.routine'),'completed','A published routine edit counts');
  assert.deepEqual(errors,[],'Browser runtime errors');console.log(checks+' browser checks passed across to-do choices, help, drafts, conflicts, habit history and workout removal.');
 }
 run().then(()=>browser.kill()).catch(e=>{console.error(e);browser.kill();process.exitCode=1;});

@@ -212,7 +212,7 @@
         const habitId = cell.dataset.cellHabit, date = cell.dataset.date, old = book().records.find(r => r.habitId === habitId && r.date === date);
         try {
             const result = await write(`/Habits/Record/${book().id}`, { habitId, date, value, expectedVersion: old?.version ?? null, bookVersion: book().version });
-            if (result) { page = result; activeInput = null; render(); root.querySelector(`[data-cell-habit="${habitId}"][data-date="${date}"] button`)?.focus({preventScroll:true}); return true; }
+            if (result) { if (date === page.today && value != null && value !== "") window.PlannerDemoTour?.complete("habit"); page = result; activeInput = null; render(); root.querySelector(`[data-cell-habit="${habitId}"][data-date="${date}"] button`)?.focus({preventScroll:true}); return true; }
         } catch (e) { error(e.message); }
         return false;
     }

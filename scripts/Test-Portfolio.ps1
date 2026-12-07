@@ -27,7 +27,7 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Login portal isolation checks failed.'}
     if($Browser){
         if(-not(Test-Path -LiteralPath $Chrome -PathType Leaf)){throw 'Supply -Chrome with the installed Chrome executable.'}
-        foreach($pair in @(@('DemoBrowser','tmp/demo-interface-review'),@('ApprovedChangesBrowser','tmp/portfolio-regression'))){
+        foreach($pair in @(@('DemoBrowser','tmp/demo-interface-review'),@('ApprovedChangesBrowser','tmp/portfolio-regression'),@('PrintingBrowser','tmp/printing-regression'))){
             & dotnet build "Tests/$($pair[0])/$($pair[0]).csproj" --configuration Release -m:1 --verbosity minimal
             if($LASTEXITCODE -ne 0){throw "Browser harness build failed: $($pair[0])"}
             & dotnet "Tests/$($pair[0])/bin/Release/net10.0/$($pair[0]).dll" $pair[1]

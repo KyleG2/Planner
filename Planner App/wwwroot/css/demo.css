@@ -13,11 +13,30 @@
 .demo-entry-details p,.demo-entry-details li { line-height:1.65; }
 .demo-entry-details ul { margin-bottom:0; padding-left:1.25rem; }
 .demo-entry-details li+li { margin-top:.5rem; }
+.demo-destination { font-weight:600; }
+.demo-destination-links { columns:2 12rem; }
+.demo-destination-links li { break-inside:avoid; }
 .demo-session-facts { display:flex; flex-wrap:wrap; gap:1rem 2rem; margin:1.25rem 0; padding:1rem 0; border-block:1px solid var(--planner-border); }
 .demo-session-facts dt { font-size:.85rem; color:var(--planner-muted); font-weight:400; }
 .demo-session-facts dd { font-size:1.1rem; font-weight:600; margin:.15rem 0 0; }
 .demo-confirmation { max-width:660px; margin:2rem auto; padding:clamp(1.25rem,4vw,3rem); }
 .demo-confirmation .btn { min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+.demo-guide { max-width:850px; margin:clamp(1.5rem,4vw,3rem) auto; }
+.demo-guide-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:1rem; padding:0; list-style:none; counter-reset:guide; }
+.demo-guide-list li { counter-increment:guide; padding:1.25rem; border:1px solid var(--planner-border); border-radius:1rem; background:var(--planner-surface); }
+.demo-guide-list h2 { font-size:1.15rem; }
+.demo-guide-list h2::before { content:counter(guide) ". "; }
+.demo-guide-list .btn,.demo-guide > .btn { min-height:44px; display:inline-flex; align-items:center; }
+.demo-guide :focus-visible { outline:3px solid var(--planner-green); outline-offset:3px; }
+.demo-tour-step-state { display:block; margin:.75rem 0 .4rem; font-weight:600; color:var(--planner-green-dark); }
+.demo-tour-skip { margin-left:.35rem; min-height:44px; }
+.demo-guide > .btn { margin:.35rem .35rem 0 0; }
+.demo-suggestions { margin:1rem 0; padding:0 1rem; border:1px solid var(--planner-border); border-radius:.9rem; background:var(--planner-surface); }
+.demo-suggestions summary { min-height:44px; display:list-item; padding:.65rem 0; cursor:pointer; font-weight:600; }
+.demo-suggestions ul { margin:.1rem 0 .75rem; padding-left:1.35rem; }
+.demo-suggestions li + li { margin-top:.35rem; }
+.demo-suggestions p { margin:0 0 1rem; }
+.demo-suggestions :focus-visible { outline:3px solid var(--planner-green); outline-offset:3px; }
 /* One polite status region reports expiry/outages without stealing focus from an editor. */
 .demo-session-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; border:1px solid var(--planner-border); border-radius:.9rem; background:var(--planner-surface); }
 .demo-session-message { display:flex; align-items:baseline; gap:.75rem; flex:1 1 24rem; min-width:0; }

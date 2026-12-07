@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -19,6 +22,21 @@ using Planner_App.Infrastructure;
 
 var checks = 0;
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); checks++; }
+// Authentication and demo lifecycle posts are not planner mutations. In particular, a start
+// has no authenticated owner yet, while a restart/end may have just revoked its old owner.
+async Task<bool> HabitRefreshPending(object target)
+{
+    var http=new DefaultHttpContext();http.Request.Method="POST";
+    var action=new ActionContext(http,new RouteData(),new ActionDescriptor());
+    var filters=new List<IFilterMetadata>();
+    var executing=new ActionExecutingContext(action,filters,new Dictionary<string,object?>(),target);
+    var filter=new Planner.Api.Infrastructure.RefreshHabitResultsFilter(null!,NullLogger<Planner.Api.Infrastructure.RefreshHabitResultsFilter>.Instance);
+    await filter.OnActionExecutionAsync(executing,()=>Task.FromResult(new ActionExecutedContext(action,filters,target){Result=new OkObjectResult(new {saved=true})}));
+    return http.Response.Headers.ContainsKey("X-Planner-Habits-Pending");
+}
+Check(!await HabitRefreshPending(new Planner.Api.Controllers.DemoController(null!,new DemoOptions(),NullLogger<Planner.Api.Controllers.DemoController>.Instance)),"demo lifecycle posts do not trigger habit refresh");
+Check(!await HabitRefreshPending(new Planner.Api.Controllers.AccountController(null!,null!,new DemoOptions())),"account posts do not trigger habit refresh");
+Check(await HabitRefreshPending(new object()),"successful planning mutations still attempt habit refresh");
 var clock = new TestClock(); var store = new TestStore(clock);
 var protector = new EphemeralDataProtectionProvider();
 WebApplicationBuilder Builder(string assembly)

@@ -1,11 +1,13 @@
 @* Public portfolio entry. Mutations use antiforgery-protected forms; each visitor gets private data. *@
 @model Planner_App.Controllers.DemoController.DemoInput
 @inject Planner.Identity.Demos.DemoOptions Demo
-@{ ViewData["Title"] = "Try Planner"; ViewData["PageClass"] = "demo-entry-page"; }
+@{ ViewData["Title"] = "Try Planner"; ViewData["PageClass"] = "demo-entry-page"; var target = Planner_App.Infrastructure.DemoDestinations.Resolve(Model.Destination); var specific = target.Key != "day"; }
 <section class="demo-entry" aria-labelledby="demo-title">
   <div class="demo-entry-intro">
     <h1 id="demo-title">Try Planner</h1>
     <p class="demo-entry-lead">Plan a day, build routines, track habits and log workouts. Start with examples you can make your own.</p>
+    @if (specific && (User.Identity?.IsAuthenticated != true || Planner.Identity.Demos.DemoTicket.IsDemo(User)))
+    { <p class="demo-destination" role="status">Your demo will open the @target.Label after it is ready.</p> }
     @if (Context.Request.Query["expired"] == "true")
     { <p class="alert alert-info" role="status">Your demo has ended. You can start again with fresh examples.</p> }
     @if (Context.Request.Query["ended"] == "true")
@@ -21,15 +23,21 @@
     <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
     @if (User.Identity?.IsAuthenticated == true)
     {
-        <a class="btn btn-primary demo-primary-action" href="/Plans/Day">Continue to planner</a>
+        <a class="btn btn-primary demo-primary-action" href="@(Planner.Identity.Demos.DemoTicket.IsDemo(User) ? target.Path : "/Plans/Day")">Continue to planner</a>
         @if (Planner.Identity.Demos.DemoTicket.IsDemo(User))
-        { <a class="demo-secondary-action" asp-action="Restart">Restart demo...</a> }
+        { <a class="demo-secondary-action" asp-action="Guide">Things to try</a> <a class="demo-secondary-action" asp-action="Restart">Restart demo...</a> }
     }
     else
     {
         <form asp-action="Start" method="post" data-demo-submit data-busy-label="Preparing your planner...">
             <input asp-for="CreationToken" type="hidden" />
-            <button class="btn btn-primary demo-primary-action" type="submit">Try demo</button>
+            <input type="hidden" name="Destination" value="@target.Key" />
+            <button class="btn btn-primary demo-primary-action" type="submit">@(specific ? $"Try the {target.Label}" : "Try demo")</button>
+        </form>
+        <form asp-action="Start" method="post" data-demo-submit data-busy-label="Preparing your planner..." class="mt-2">
+            <input name="CreationToken" value="@Model.CreationToken" type="hidden" />
+            <input type="hidden" name="Destination" value="guide" />
+            <button class="btn btn-outline-primary demo-primary-action" type="submit">Start with a guide</button>
         </form>
         <p class="demo-no-account">No account or password needed.</p>
     }
@@ -51,6 +59,16 @@
         <li>Tick off a task in your Day Plan.</li>
         <li>Use the pencil button to edit a routine.</li>
         <li>Log a habit or explore workout history.</li>
+    </ul>
+    <h3>Choose where to start</h3>
+    <p>Each link opens your own temporary demo first.</p>
+    <ul class="demo-destination-links">
+        <li><a asp-action="Index" asp-route-to="routines">Explore routines</a></li>
+        <li><a asp-action="Index" asp-route-to="workouts">Explore workouts</a></li>
+        <li><a asp-action="Index" asp-route-to="schedule">Explore the schedule</a></li>
+        <li><a asp-action="Index" asp-route-to="habits">Explore habit tracking</a></li>
+        <li><a asp-action="Index" asp-route-to="todos">Explore to-dos</a></li>
+        <li><a asp-action="Index" asp-route-to="print">Explore print preview</a></li>
     </ul>
   </aside>
 </section>

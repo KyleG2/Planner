@@ -1,0 +1,17 @@
+@{ ViewData["Title"] = "Things to try"; }
+<section class="demo-guide" aria-labelledby="demo-guide-title">
+    <h1 id="demo-guide-title">Things to try</h1>
+    <p>Explore at your own pace. Pick any activity, skip anything, and return here using <strong>Things to try</strong> in the demo bar.</p>
+    <p id="demo-tour-progress" role="status" aria-live="polite"></p>
+    <p id="demo-tour-storage" class="alert alert-info" hidden>Progress is unavailable in this browser. You can still follow the activities freely.</p>
+    <ol class="demo-guide-list">
+        <li data-tour-step="day"><h2>Make progress on your day</h2><p>Open the Day Plan and tick off a task. Your changes stay in this temporary demo.</p><a class="btn btn-outline-primary" asp-controller="Plans" asp-action="Day">Open Day Plan</a></li>
+        <li data-tour-step="schedule"><h2>Explore the schedule</h2><p>Browse the calendar and open a day to see what is planned.</p><a class="btn btn-outline-primary" asp-controller="Schedule" asp-action="Index">Open schedule</a></li>
+        <li data-tour-step="routine"><h2>Edit a routine</h2><p>Find a routine, open it, use the pencil to change its steps and save changes.</p><a class="btn btn-outline-primary" asp-controller="Routines" asp-action="Search">Find a routine</a></li>
+        <li data-tour-step="habit"><h2>Track a habit</h2><p>Open Habit Tracking and record a value for today.</p><a class="btn btn-outline-primary" asp-controller="Habits" asp-action="Log">Open habits</a></li>
+        <li data-tour-step="print"><h2>Preview a printout</h2><p>Open the Day Plan and select Print to explore its print preview.</p><a class="btn btn-outline-primary" asp-controller="Plans" asp-action="Day">Open Day Plan</a></li>
+    </ol>
+    <a class="btn btn-primary" asp-controller="Plans" asp-action="Day">Explore freely</a>
+    <button type="button" id="demo-tour-replay" class="btn btn-outline-secondary" hidden>Replay guide</button>
+    <noscript><p>Enable JavaScript to track progress or skip activities. You can still use all the links above.</p></noscript>
+</section>

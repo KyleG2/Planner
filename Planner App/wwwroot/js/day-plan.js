@@ -25,6 +25,7 @@
             if (navigate && location.pathname + location.search !== url) history.pushState(null, "", url);
             else history.replaceState(null, "", url);
             printReady = true; render();
+            window.PlannerDemoTour?.calendarDayLoaded(state.date);
         } catch (e) { error(e.message); }
     }
     function error(message) { $("#plan-error").textContent = message; $("#plan-error").hidden = false; $("#plan-status").textContent = ""; }
@@ -118,7 +119,7 @@
     // lock/retirement changes in the browser.
     async function check(item, selected, confirm) {
         if (busy) return; busy = true; render();
-        try { await PlannerTiming.request("/Plans/Check", { date: state.date, key: item.key, selected, confirm }); await load(state.date); }
+        try { await PlannerTiming.request("/Plans/Check", { date: state.date, key: item.key, selected, confirm }); if (selected) window.PlannerDemoTour?.complete("day"); await load(state.date); }
         catch (e) { error(e.message); } finally { busy = false; render(); }
     }
     root.addEventListener("click", async event => {

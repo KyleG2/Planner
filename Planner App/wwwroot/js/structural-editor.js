@@ -402,9 +402,10 @@
         const name=$("#draft-name");
         if(!name.value.trim()) { name.parentElement.hidden=false;name.focus();error("Enter a title.");return; }
         if(!$("#draft-form").reportValidity()||!await flush())return;
+        const changedRoutine = row.kind === "R" && !!row.sourceId && !same(doc, row.original);
         publishing=true;controls();status("Publishing all draft changes…");
-        try{row=await request("/Drafts/Publish/"+row.id,{version:row.version});clean();leaving=true;location.href=destination||resultUrl(row);}
-        catch(failure){error(failure.message);section?.querySelector("button")?.focus({preventScroll:true});$("#draft-conflict-help").hidden=failure.status!==409;try{const receipt=await request("/Drafts/Data/"+row.id);if(receipt.state==="Committed"){row=receipt;clean();leaving=true;location.href=destination||resultUrl(receipt);return;}if(receipt.version!==row.version)blocked=true;status("The definition was not published. Your draft is retained.");}catch{blocked=true;status("Publish outcome unconfirmed. Reload this draft to check its status before retrying or discarding.");}backup();}
+        try{row=await request("/Drafts/Publish/"+row.id,{version:row.version});if(changedRoutine)window.PlannerDemoTour?.complete("routine");clean();leaving=true;location.href=destination||resultUrl(row);}
+        catch(failure){error(failure.message);section?.querySelector("button")?.focus({preventScroll:true});$("#draft-conflict-help").hidden=failure.status!==409;try{const receipt=await request("/Drafts/Data/"+row.id);if(receipt.state==="Committed"){row=receipt;if(changedRoutine)window.PlannerDemoTour?.complete("routine");clean();leaving=true;location.href=destination||resultUrl(receipt);return;}if(receipt.version!==row.version)blocked=true;status("The definition was not published. Your draft is retained.");}catch{blocked=true;status("Publish outcome unconfirmed. Reload this draft to check its status before retrying or discarding.");}backup();}
         finally{publishing=false;controls();}
     }
     async function discard(destination,ask=true){

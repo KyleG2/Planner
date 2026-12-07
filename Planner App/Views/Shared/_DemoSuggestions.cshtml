@@ -1,0 +1,29 @@
+@* Optional, demo-only hints use stable page routes rather than assuming a sample item still exists. *@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString()?.ToLowerInvariant();
+    var action = ViewContext.RouteData.Values["action"]?.ToString()?.ToLowerInvariant();
+    (string Title, string First, string Second)? suggestion = (controller, action) switch
+    {
+        ("plans", "day") => ("your day", "Tick an available task to see it move into Completed.", "Select Print to preview your Day Plan, or use the pencil to edit the day."),
+        ("schedule", "index") => ("the schedule", "Select a calendar day to open its Day Plan.", "Use the month controls to explore upcoming plans."),
+        ("schedule", "day") => ("this day", "Use Manage plans to explore what can be added or scheduled.", "Use Finish editing day plan to return to the daily view."),
+        ("routines", "search") => ("routines", "Open a routine such as Morning reset, if it is still in your demo.", "Use its pencil to edit the routine, then save or discard your changes."),
+        ("routines", "details") => ("this routine", "Use the pencil to open an editing draft.", "Try reordering or adding a step; Save changes applies the draft."),
+        ("habits", "log") => ("habits", "Select today's cell for a habit such as Water (glasses), if it is still tracked.", "Try Day view and Month grid to see the same tracker in different layouts."),
+        ("todos", "search") => ("to-dos", "Search for a list such as Shopping list, if it is still in your demo.", "Open a result to explore its items and scheduling controls."),
+        ("todos", "details") => ("this to-do", "Explore the items and any dates attached to this to-do.", "Use the pencil to edit its contents; scheduling is available separately."),
+        ("workouts", "log") when ViewContext.RouteData.Values["id"] is not null => ("this workout", "Explore the exercises and logged sets in this session.", "Use the pencil to edit the workout layout when the session is editable."),
+        ("workouts", "log") => ("workouts", "Start from a gym routine, a previous workout or an empty session.", "Open a workout to explore exercises and set logging."),
+        ("workouts", "previous") => ("workout history", "Browse the sample sessions and open one to see its exercises.", "Try the available filters to explore progress."),
+        ("print", "day") or ("print", "prepare") when ViewData["PrintSection"]?.ToString() == "Plans" => ("print preview", "Change the print options to see how the preview responds.", "Use Print / Save as PDF when you are ready; no printer is needed to explore."),
+        _ => null
+    };
+}
+@if (suggestion is { } tip)
+{
+    <details class="demo-suggestions d-print-none" data-demo-suggestions>
+        <summary>Ideas for @tip.Title</summary>
+        <ul><li>@tip.First</li><li>@tip.Second</li></ul>
+        <p><a asp-controller="Demo" asp-action="Guide">See all things to try</a></p>
+    </details>
+}

@@ -115,6 +115,7 @@ marker lets site.js clear private browser drafts after an account change.
                     <span id="demo-session-status" role="status" data-ends-at="@demo.EndsAtUtc.ToString("O")">@message</span>
                 </div>
                 <div class="demo-session-actions">
+                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Demo" asp-action="Guide">Things to try</a>
                     <a class="btn btn-sm btn-outline-secondary" asp-controller="Demo" asp-action="Restart">Restart demo...</a>
                     <form asp-controller="Demo" asp-action="End" method="post" data-demo-submit data-busy-label="Ending demo...">
                         <button class="btn btn-sm btn-outline-secondary" type="submit">End demo</button>
@@ -128,6 +129,8 @@ marker lets site.js clear private browser drafts after an account change.
     <div id="planner-connectivity" class="planner-connectivity" role="status" hidden>You’re offline. Reconnect to save changes; keep this page open until it confirms they are saved.</div>
     <div class="container page-shell">
         <main role="main" class="pb-3">
+            @if (DemoOptions.Enabled && Planner.Identity.Demos.DemoTicket.IsDemo(User) && Context.Items[Planner.Identity.Demos.DemoTicket.ContextKey] is Planner.Identity.Demos.DemoSession)
+            { <partial name="_DemoSuggestions" /> }
             @RenderBody()
         </main>
     </div>
@@ -142,6 +145,8 @@ marker lets site.js clear private browser drafts after an account change.
     @* Shared helpers and owner-change cleanup must load before each page's feature scripts. *@
     <script src="~/js/decimal-steppers.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (Planner.Identity.Demos.DemoTicket.IsDemo(User))
+    { <script src="~/js/demo-tour.js" asp-append-version="true"></script> }
     @if(DemoOptions.Enabled)
     { <script src="~/js/demo-interface.js" asp-append-version="true"></script> }
     @if (Planner.Identity.Demos.DemoTicket.IsDemo(User))

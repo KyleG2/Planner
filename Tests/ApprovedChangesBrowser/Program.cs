@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Planner.Identity.Demos;
 using Planner_App.Clients;
 using Planner_App.Clients.Entries;
 using Planner_App.Clients.Routines;
@@ -23,11 +24,16 @@ builder.Services.AddControllersWithViews().AddApplicationPart(typeof(DraftsContr
 var client=new HttpClient(new FixtureResponses()){BaseAddress=new Uri("https://changes.fixture/")};
 builder.Services.AddSingleton(new PlannerJsonClient(client));builder.Services.AddSingleton(new PlannerEntryApiClient(client));
 builder.Services.AddSingleton(new WorkoutApiClient(client));builder.Services.AddSingleton(new ScheduleApiClient(client));builder.Services.AddSingleton<IRoutineApiClient>(new RoutineApiClient(client));
+builder.Services.AddSingleton(new DemoOptions { Enabled = true });
+var demoSession=new DemoSession(Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow.AddMinutes(-5),DateTimeOffset.UtcNow,DateTimeOffset.UtcNow.AddHours(2),30,"fixture");
+var demoFixture=false;
 var app=builder.Build();
-app.Use(async(c,next)=>{c.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,"changes-test-user")],"Fixture"));await next();});
+app.Use(async(c,next)=>{if(demoFixture){c.User=DemoTicket.Create(demoSession);c.Items[DemoTicket.ContextKey]=demoSession;}else c.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,"changes-test-user")],"Fixture"));await next();});
 app.UseRouting();app.UseAuthorization();app.UseEndpoints(r=>r.MapControllerRoute("default","{controller=Home}/{action=Index}/{id?}"));
 var pipeline=((IApplicationBuilder)app).Build();
-foreach(var (route,name) in new[]{("/Schedule","calendar"),("/Todos/Create","todos"),("/Routines/Create","routine-create"),("/Routines/Details/3","empty-routine"),("/Drafts/Edit?kind=R&sourceId=1","draft"),("/Drafts/Edit?kind=E&type=S","single-draft"),("/Workouts/Log/1","workout"),("/Plans/Day","day-plan"),("/Settings","settings"),("/Todos/Details/1?returnUrl=%2FTodos%2FSearch%3Fname%3DPhone","todo-detail"),("/Todos/Details/2","completed-list"),("/Todos/Details/3","empty-list"),("/Habits/Log?year=2026&month=11","habits")}){
+foreach(var (route,name) in new[]{("/Schedule","calendar"),("/Todos/Create","todos"),("/Routines/Create","routine-create"),("/Routines/Details/3","empty-routine"),("/Drafts/Edit?kind=R&sourceId=1","draft"),("/Drafts/Edit?kind=E&type=S","single-draft"),("/Workouts/Log/1","workout"),("/Plans/Day","day-plan"),("/Settings","settings"),("/Todos/Details/1?returnUrl=%2FTodos%2FSearch%3Fname%3DPhone","todo-detail"),("/Todos/Details/2","completed-list"),("/Todos/Details/3","empty-list"),("/Habits/Log?year=2026&month=11","habits"),
+    ("/Schedule","demo-calendar"),("/Schedule/Day?date=2026-11-24","demo-schedule-day"),("/Plans/Day","demo-day-plan"),("/Routines/Search","demo-routine-search"),("/Routines/Details/3","demo-routine-detail"),("/Todos/Search","demo-todo-search"),("/Todos/Details/1","demo-todo-detail"),("/Habits/Log","demo-habits"),("/Workouts/Log/1","demo-workout"),("/Settings","demo-settings")}){
+    demoFixture=name.StartsWith("demo-",StringComparison.Ordinal);
     await using var scope=app.Services.CreateAsyncScope();using var body=new MemoryStream();
     var context=new DefaultHttpContext{RequestServices=scope.ServiceProvider};
     context.Request.Method="GET";context.Request.Scheme="https";context.Request.Host=new HostString("changes.fixture");
@@ -50,6 +56,7 @@ sealed class FixtureResponses:HttpMessageHandler{
         if(request.Method!=HttpMethod.Get)throw new Exception("Fixture renderer attempted a mutation");
         object result=request.RequestUri!.AbsolutePath switch{
             "/api/schedule"=>new {month="2026-11-01",today="2026-11-24",maxDate="2028-11-30",settings=new {bankHolidaysAreDaysOff=false,bankHolidayRegion="scotland",workWeekMask=31,version="AAAAAAAAAAE="},days=CalendarDays(),managedRoutines=Array.Empty<object>()},
+            "/api/routines"=>new {items=Array.Empty<object>(),pageNumber=1,pageSize=10,totalCount=0,totalPages=0},
             "/api/entries/2"=>new {entry=new {id=2,title="Shopping checklist",type="R",version="AAAAAAAAAAE=",isScheduled=false,isRecurring=true},
                 context=new {today="2026-11-24",maxDate="2028-11-30",calendarVersion="AAAAAAAAAAE="},isActive=false,isLocked=true,isTemplate=false,
                 items=new[]{new{id=Guid.Parse("f5c9ddb1-1234-4eab-a983-d14f7a79b1e5"),text="Milk",position=1,isChecked=true}}},
