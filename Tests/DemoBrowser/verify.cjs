@@ -111,11 +111,10 @@ async function run(){
  check(await js('document.querySelectorAll(".demo-guide-list li").length'),5,'Guide offers five optional activities');
  check(await js('document.querySelector(".demo-guide-list a").getAttribute("href")'),'/Plans/Day','Guide links to the actual Day Plan');
  check(await js('document.querySelector("#demo-tour-progress").textContent'),'0 of 5 completed.','Guide starts with no completed steps');
- await click('[data-tour-step="day"] .demo-tour-skip');
- check(await js('document.querySelector("#demo-tour-progress").textContent'),'0 of 5 completed · 1 skipped.','Skipping is recorded separately');
+ check(await js('document.querySelectorAll(".demo-tour-skip, #demo-tour-replay, .demo-guide > a").length'),0,'Guide has no skip, replay or explore buttons');
+ await js('const state=JSON.parse(localStorage.getItem("planner.demo-tour.v1"));state.steps.day="skipped";localStorage.setItem("planner.demo-tour.v1",JSON.stringify(state))');
  await js('PlannerDemoTour.complete("day")');
- check(await js('document.querySelector("[data-tour-step=day] .demo-tour-step-state").textContent'),'Skipped','A skipped step stays skipped');
- await click('[data-tour-step="day"] .demo-tour-skip');
+ check(await js('document.querySelector("[data-tour-step=day] .demo-tour-step-state").textContent'),'Completed','Previously skipped activity can still be completed');
  await js('PlannerDemoTour.complete("day"); PlannerDemoTour.calendarDaySelected("2026-11-24"); PlannerDemoTour.calendarDayLoaded("2026-11-25")');
  check(await js('document.querySelector("#demo-tour-progress").textContent'),'1 of 5 completed.','Opening a different day does not complete the schedule activity');
  await js('PlannerDemoTour.calendarDaySelected("2026-11-24"); PlannerDemoTour.calendarDayLoaded("2026-11-24"); PlannerDemoTour.complete("routine"); PlannerDemoTour.complete("habit"); PlannerDemoTour.complete("print")');
@@ -123,16 +122,12 @@ async function run(){
  check(await js(`document.querySelector('.demo-session-actions a[href="/Demo/Guide"]').textContent.trim()`),'Things to try (5/5)','Demo bar shows progress without interrupting the page');
  await visit('/Demo/Guide','document.querySelector("#demo-tour-progress")?.textContent');
  check(await js('document.querySelector("#demo-tour-progress").textContent'),'5 of 5 completed.','Progress survives navigation');
- await js('localStorage.setItem("planner.test-draft","keep this")');
- await click('#demo-tour-replay');
- check(await js('document.querySelector("#demo-tour-progress").textContent'),'0 of 5 completed.','Replay resets tour progress');
- check(await js('localStorage.getItem("planner.test-draft")'),'keep this','Replay does not clear planner drafts');
  for(const width of [1440,768,390,320]){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
   check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'Guide fits viewport '+width);
  }
  await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:900,deviceScaleFactor:1,mobile:false});
- await click('.demo-guide > a');await until('!document.querySelector("#demo-guide-title")&&document.querySelector(".demo-session-bar")');
+ await click('[data-tour-step="day"] a');await until('!document.querySelector("#demo-guide-title")&&document.querySelector(".demo-session-bar")');
  check(await js(`document.querySelectorAll('.demo-session-actions form[action="/Demo/End"]').length`),1,'End action stays in the session bar');
  check(await js(`document.querySelector('#planner-navigation form[action="/Demo/End"]')`),null,'No duplicate hidden End action');
  await js('window.bannerMutations=0;window.bannerObserver=new MutationObserver(()=>window.bannerMutations++);window.bannerObserver.observe(document.querySelector("#demo-session-status"),{childList:true,characterData:true,subtree:true})');
@@ -178,7 +173,7 @@ async function run(){
  check(writes.filter(p=>p==='/Demo/End').length,1,'End is sent once');
  check(await js('document.querySelector("main").innerText.includes("Your demo has ended")'),true,'End is confirmed');
  await click('form:has(input[name="Destination"][value="guide"]) button[type="submit"]');
- await until('document.querySelector("#demo-guide-title")');
+ await until('document.querySelector("#demo-guide-title") && window.PlannerDemoTour');
  check(await js('document.querySelector("#demo-guide-title").textContent'),'Things to try','Guided entry opens the guide');
  const writesBeforeLink=writes.length;
  await js('localStorage.setItem("planner.test-draft","still here")');

@@ -29,8 +29,6 @@
 .demo-guide-list .btn,.demo-guide > .btn { min-height:44px; display:inline-flex; align-items:center; }
 .demo-guide :focus-visible { outline:3px solid var(--planner-green); outline-offset:3px; }
 .demo-tour-step-state { display:block; margin:.75rem 0 .4rem; font-weight:600; color:var(--planner-green-dark); }
-.demo-tour-skip { margin-left:.35rem; min-height:44px; }
-.demo-guide > .btn { margin:.35rem .35rem 0 0; }
 .demo-suggestions { margin:1rem 0; padding:0 1rem; border:1px solid var(--planner-border); border-radius:.9rem; background:var(--planner-surface); }
 .demo-suggestions summary { min-height:44px; display:list-item; padding:.65rem 0; cursor:pointer; font-weight:600; }
 .demo-suggestions ul { margin:.1rem 0 .75rem; padding-left:1.35rem; }

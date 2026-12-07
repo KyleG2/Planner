@@ -340,7 +340,8 @@ async function run(){
  await visit('/Plans/Day','document.querySelectorAll(".plan-card").length===3');
  check(await js('document.querySelectorAll(".plan-card-check").length'),1,'Only the tickable card reserves checkbox space');
  check(await js('document.querySelector("#plan-status").textContent'),'','No remaining/completed summary');
- check(await js('document.querySelector(".plan-type-routine").textContent.includes("Gym routine")'),true,'Gym card has a type label');
+ check(await js('document.querySelector(".plan-type-gym").textContent.includes("Gym routine")'),true,'Gym card has a type label');
+ check(await js('getComputedStyle(document.querySelector(".plan-type-gym")).backgroundColor !== getComputedStyle(document.querySelector(".plan-type-todo")).backgroundColor'),true,'Gym cards have their own colour');
  check(await js('document.querySelector(".plan-type-todo:not(:has(input))").textContent.includes("Permanent list")'),true,'Permanent list has a type label');
  await visit('/Plans/Day?date=2026-11-25','document.querySelector("#plan-edit-empty")?.checkVisibility()');
  check(await js('document.querySelector("#plan-edit-empty").href===document.querySelector("#plan-edit").href'),true,'Empty day plan links to editing the same selected date');

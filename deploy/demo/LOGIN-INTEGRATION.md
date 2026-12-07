@@ -4,6 +4,10 @@ The agreed entry is `https://kylesplanner.co.uk/Account/Login`. Its normal sign-
 available, with **Try demo** linking to `https://demo.kylesplanner.co.uk/Demo`. The demo landing
 offers a link back to normal sign-in. No registration is added.
 
+The protected routing example also redirects existing `kylesplanner.co.uk/Demo` landing and
+feature links to the demo host, preserving the query string. Other paths, including the normal
+sign-in form, continue to the personal website. Validate the example on the server before use.
+
 | Host | Website | API | Data and keys |
 | --- | --- | --- | --- |
 | `kylesplanner.co.uk` | `planner-web`, loopback 5080 | Existing private API, loopback 7443 | Existing persistent database and `/var/lib/planner/keys` |

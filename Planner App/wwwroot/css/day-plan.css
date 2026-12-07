@@ -42,7 +42,7 @@
 .plan-completed .plan-panel-items {
     grid-template-columns:repeat(2,minmax(0,1fr))
 }
-/* Daily action card frame and base routine/workout accent; todo/task/event modifiers set their own surfaces. */
+/* Daily action card frame and routine accent; type modifiers set their own surfaces. */
 .plan-card {
     display:flex;
     align-items:start;
@@ -57,6 +57,10 @@
 .plan-type-todo {
     border-left-color:#308b64;
     background:#f1faf5
+}
+.plan-type-gym {
+    border-left-color:#b43d3d;
+    background:#fff2f1
 }
 .plan-type-task {
     border-left-color:#a6802c;

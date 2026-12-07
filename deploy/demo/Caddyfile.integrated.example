@@ -11,6 +11,12 @@ kylesplanner.co.uk {
         reviewer REVIEW_PASSWORD_HASH
     }
     encode zstd gzip
+    # Preserve previously shared demo landing and feature links when the main host becomes login.
+    @demo_entry {
+        method GET HEAD
+        path /Demo /Demo/
+    }
+    redir @demo_entry https://demo.kylesplanner.co.uk{uri} 302
     reverse_proxy 127.0.0.1:5080
 }
 

@@ -30,7 +30,7 @@
     }
     function error(message) { $("#plan-error").textContent = message; $("#plan-error").hidden = false; $("#plan-status").textContent = ""; }
     function card(item) {
-        const colour = item.kind === "R" ? "routine"
+        const colour = item.type === "Workout" ? "gym" : item.kind === "R" ? "routine"
             : item.type === "Recurring task" ? "task"
             : item.type === "Appointment / event" ? "event" : "todo";
         const checkLabel = item.type === "Appointment / event" ? `${item.isCompleted ? "Undo attendance for" : "Mark attended"} ${item.title}`
