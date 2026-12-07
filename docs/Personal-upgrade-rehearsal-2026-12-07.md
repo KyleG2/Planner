@@ -24,14 +24,32 @@ The same draft was then run through the transactional maintenance utility. It co
 the new 32-table isolation checks. Both synthetic accounts and their sample records survived;
 cross-owner reads and writes and reads without an owner were blocked. A restricted synthetic
 API principal successfully invoked representative day-plan, schedule and workout procedures.
+After migration, fictitious passwords were set for both synthetic accounts. Temporary local
+web and API hosts then accepted both logins, showed the demo link and returned only each
+account's own routines; the hosts were stopped afterward. Because the passwords were set
+afterward, that first test did not establish that existing password hashes survive migration.
+In a second synthetic rehearsal, both passwords were set before running the revised
+copy-only script; their password-hash and security-stamp digests remained identical, and both
+accounts subsequently signed in to temporary local web/API hosts and saw separate routines.
 The test database and all rehearsal artifacts were retained.
+
+The copy preparation utility (`tools/Planner.RehearsalRestore`) has additionally created and
+checksum-verified a synthetic backup, restored it to a new database with `RESTRICTED_USER`, and
+retained both. The copy-only migration utility (`tools/Planner.RehearsalMigrate`) then verified
+the migration checksum, ran it transactionally on that restricted synthetic copy, and checked
+that the existing planning/Identity table row counts, account data digest and owner isolation
+remained intact. It refuses the live database name, unrestricted copies and changed scripts.
+Both fictitious accounts subsequently signed in through temporary local application hosts.
+These utilities have not yet been exercised on the VPS or against a restored personal backup.
 
 The draft is not a deployable migration. Before considering a live upgrade:
 
-1. Prepare a reviewed, reproducible migration with explicit source and target checks, dependency
-   ordering, per-table isolation validation, and a reviewed permission transition. The current
-   draft replaces a schema-bound security predicate and its policy within one transaction; the
-   production services must be stopped and that transition independently reviewed.
+1. Review the reproducible copy-only rehearsal generator at
+   `PlannerDb/Scripts/BuildPersonalRehearsal.py`. Its output refuses the live `PlannerDb` name;
+   it is not a production migration. Review source checks, dependency ordering, per-table
+   isolation validation and permissions. The draft replaces a schema-bound security predicate
+   and its policy within one transaction; the production services must be stopped for an eventual
+   live upgrade, and that transition needs independent review.
 2. Rehearse against an isolated restored copy of the **actual personal database**, after checking
    backup integrity, disk capacity, account and file permissions. Verify identities, password
    hashes, settings, owner-scoped records, access control and representative user workflows.
