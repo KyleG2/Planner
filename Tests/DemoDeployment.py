@@ -91,7 +91,8 @@ class DeploymentBoundary(unittest.TestCase):
 
     def test_server_acceptance_targets_a_new_database_without_fixed_login_provisioning(self):
         with tempfile.TemporaryDirectory() as directory:
-            base = Path(directory)
+            # Match database_command's resolved release path, including Windows short-name aliases.
+            base = Path(directory).resolve()
             release = base / 'releases/planner-demo-test'
             (release / 'acceptance').mkdir(parents=True)
             (release / 'acceptance/DemoSessionsSql.dll').touch()
