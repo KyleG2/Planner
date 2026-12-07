@@ -5,6 +5,7 @@ const dir=path.resolve(process.argv[2]),exe=process.argv[3],web=path.resolve(__d
 const model=require(path.join(web,'js/planner-print-model.js')),base='https://print.fixture';
 const browserProcess=spawn(exe,['--headless=new','--no-sandbox','--disable-gpu','--disable-background-networking','--no-first-run','--remote-debugging-pipe','--user-data-dir='+path.join(dir,path.basename(exe)+'-profile'),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe','pipe','pipe']});
 let serial=0,buffer='',session,printData,batchPicks=[],readFailures=false;
+let observeTour=false, demoPrint=false;
 const pending=new Map(),requests=[],errors=[];
 let browserError='';browserProcess.stderr.on('data',chunk=>{browserError=(browserError+chunk).slice(-2000);});
 browserProcess.on('error',error=>{for(const [,reject] of pending.values())reject(error);pending.clear();});
@@ -37,9 +38,11 @@ async function serve(event){
  if(url.pathname==='/Print/Batch') names[url.pathname]='batch-day';
  if(url.pathname==='/Print/Day') names[url.pathname]='day';
  if(url.pathname==='/Print/Prepare') names[url.pathname]=url.searchParams.get('kind')==='day'?'week':'lists';
- const name=names[url.pathname];
+ let name=names[url.pathname];
  if(name){
+  if(demoPrint && name==='day')name='demo-day';
   let html=fs.readFileSync(path.join(dir,name+'.html'),'utf8');
+  if(observeTour)html=html.replace(/(<script src="\/js\/site\.js[^\"]*"><\/script>)/,'$1<script>window.tourEvents=[];window.PlannerDemoTour={complete:x=>window.tourEvents.push(x)};</script>');
   if(name.startsWith('batch')) {
    html=replaceData(html,'batch-data',{kind:name==='batch-day'?'day':'todo',picks:batchPicks});
    if(name==='batch-day'&&url.searchParams.get('completed')==='false') html=html.replace(/(<input id="batch-completed"[^>]+) checked="checked"/,'$1');
@@ -116,7 +119,17 @@ async function run(){
  await pdf('phone-week');
  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
  printData={kind:'day',snapshot:week[1]};
+ observeTour=true;
  await preview('/day?completed=false');
+ assert.deepEqual(await js('window.tourEvents'),['print'],'A prepared Day Plan preview completes the tour step');
+ observeTour=false;
+ demoPrint=true;
+ await preview('/day?completed=false');
+ assert.equal(await js('document.querySelector("[data-demo-suggestions] summary").textContent.trim()'),'Ideas for print preview','Demo print preview offers relevant suggestions');
+ await cdp('Emulation.setEmulatedMedia',{media:'print'});
+ assert.equal(await js('getComputedStyle(document.querySelector("[data-demo-suggestions]")).display'),'none','Suggestions do not appear on printed pages');
+ await cdp('Emulation.setEmulatedMedia',{media:''});
+ demoPrint=false;
  assert.equal(await js('document.querySelector("#print-options-panel").open'),true);
  assert.equal(await js('document.querySelector("#print-options-panel").getBoundingClientRect().right < document.querySelector("#print-proof").getBoundingClientRect().left'),true);
  assert.equal(await js('new URL(document.querySelector("#print-selection").href).searchParams.get("date")'),'2026-11-23');

@@ -228,6 +228,7 @@
             measure.replaceChildren();
             ready=true;syncActions();fitProof();
             $("#print-status").textContent=previewSummary(result);
+            if(data.kind==="day" && selectionMatches)window.PlannerDemoTour?.complete("print");
         } catch(error) {
             output.replaceChildren();measure.replaceChildren();$("#print-error").textContent=error.message;$("#print-error").hidden=false;$("#print-status").textContent="Print preview could not be prepared.";
         }

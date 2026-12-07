@@ -21,6 +21,12 @@
     const navigation = window.PlannerCalendarNavigation;
     const calendarMonth = activeDate ? navigation.context(location.search, activeDate, state.maxDate) : state.month;
     const monthUrl = date => navigation.monthUrl(date);
+    root.addEventListener("click", event => {
+        const link = event.target.closest("a.calendar-day");
+        if (!link || event.defaultPrevented) return;
+        const target = new URL(link.href, location.href);
+        window.PlannerDemoTour?.calendarDaySelected(target.searchParams.get("date"));
+    });
     const token = $('input[name="__RequestVerificationToken"]').value;
     // Manual selections survive month navigation in this tab and retain the settings version from
     // when selection began.

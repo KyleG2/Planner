@@ -14,35 +14,48 @@ namespace Planner_App.Controllers;
 public sealed class DemoController(AccountApiClient accounts, PlannerJsonClient json, DemoOptions options, IDataProtectionProvider protection) : Controller
 {
     [AllowAnonymous, HttpGet]
-    public IActionResult Index()
+    public IActionResult Index(string? to = null)
     {
         if (!options.Enabled) return NotFound();
+        var requested = DemoDestinations.TryFind(to, out var destination);
+        if (requested && User.Identity?.IsAuthenticated == true && DemoTicket.IsDemo(User) && HttpContext.Items[DemoTicket.ContextKey] is DemoSession && Request.Query["ended"] != "true" && Request.Query["expired"] != "true" && Request.Query["retry"] != "true")
+            return LocalRedirect(destination.Path);
         var intent=DemoIntentCookie.Read(HttpContext,protection);
         // After explicit expiry/end, a new intent is required. A failed start/restart instead
         // retains its original capability, so retry can recover the already committed planner.
         if(intent is null || Request.Query["ended"]=="true")
             intent=new(Guid.NewGuid(),null);
         DemoIntentCookie.Write(HttpContext,protection,intent);
-        return View(new DemoInput{CreationToken=intent.CreationToken});
+        return View(new DemoInput{CreationToken=intent.CreationToken,Destination=requested ? destination.Key : null});
     }
 
     [AllowAnonymous, HttpPost, EnableRateLimiting("demo-start")]
     public async Task<IActionResult> Start(DemoInput input)
     {
         if (!options.Enabled) return NotFound();
-        if (User.Identity?.IsAuthenticated == true) return DemoTicket.IsDemo(User) ? LocalRedirect("/Plans/Day") : Conflict("Sign out before starting a demo.");
+        var destination = DemoDestinations.Resolve(input.Destination);
+        input.Destination = destination.Key;
+        if (User.Identity?.IsAuthenticated == true) return DemoTicket.IsDemo(User) ? LocalRedirect(destination.Path) : Conflict("Sign out before starting a demo.");
         if (!ModelState.IsValid || input.CreationToken == Guid.Empty) return BadRequest("Reload before starting a demo.");
         try
         {
             if (await accounts.DemoAsync("start", input.CreationToken, HttpContext.RequestAborted))
-            { DemoIntentCookie.Clear(HttpContext); return LocalRedirect("/Plans/Day"); }
+            { DemoIntentCookie.Clear(HttpContext); return LocalRedirect(destination.Path); }
             ModelState.AddModelError("", "Too many attempts. Wait a minute before trying again.");
         }
         catch (HttpRequestException error) when(error.StatusCode==System.Net.HttpStatusCode.Conflict)
-        { DemoIntentCookie.Clear(HttpContext); return RedirectToAction(nameof(Index),new{expired="true"}); }
+        { DemoIntentCookie.Clear(HttpContext); return RedirectToAction(nameof(Index),new{expired="true",to=destination.Key}); }
         catch (HttpRequestException)
         { ModelState.AddModelError("", "The demo is unavailable or busy. Please try again shortly."); }
         return View("Index", input);
+    }
+
+    [HttpGet]
+    public IActionResult Guide()
+    {
+        if (!options.Enabled) return NotFound();
+        if (!DemoTicket.IsDemo(User)) return RedirectToAction(nameof(Index));
+        return View();
     }
 
     [AllowAnonymous, HttpPost]
@@ -102,5 +115,5 @@ public sealed class DemoController(AccountApiClient accounts, PlannerJsonClient 
     }
 
     /// <summary>One random intent remains stable when a failed start form is redisplayed.</summary>
-    public sealed class DemoInput { [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] public Guid CreationToken { get; set; } = Guid.NewGuid(); }
+    public sealed class DemoInput { [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] public Guid CreationToken { get; set; } = Guid.NewGuid(); public string? Destination { get; set; } }
 }
