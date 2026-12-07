@@ -27,8 +27,13 @@ supports the new API.
 Prepare a data-preserving upgrade from that actual schema and rehearse it on an isolated restored
 copy, including account sign-in and owner-scoped data preservation. Include all later schema
 changes; the interval-only November migration does not cover the complete current application.
-The existing private maintenance utility also hard-codes older owner-table/predicate counts;
-update and verify those checks against the target schema as part of that upgrade rehearsal.
+The updated private maintenance utility checks the current 32 owner tables and all three
+isolation policies. Its checks target the new schema; continue using the installed October
+release's maintenance utility for the old database and its backups until migration. Rehearse
+the new utility and its checks on the restored copy as part of that upgrade.
+The SQL-only security harness can also exercise the current schema on an isolated synthetic
+LocalDB fixture: run `dotnet run --project Tests/DeploymentSecurity -- Planner_Acceptance_YYYYMMDD_HHMMSS_DemoTest` with the actual fixture name. It uses transactions to undo each deliberate
+policy alteration. This synthetic test does not replace the restored-copy rehearsal.
 Keep the existing personal deployment running while this rehearsal is prepared. The private
 installer already refuses a changed schema without an explicit migration; retain that guard.
 

@@ -113,21 +113,15 @@ static async Task Run(string[] args)
 // continue.
 static async Task Check(SqlConnection connection, SqlTransaction? transaction = null)
 {
+    await Planner.Deployment.SchemaSecurity.CheckAsync(connection, transaction);
     using var command = connection.CreateCommand(); command.Transaction = transaction;
     command.CommandText = """
-        IF NOT EXISTS(SELECT 1 FROM sys.security_policies WHERE name=N'OwnerPolicy' AND is_enabled=1)
-            THROW 51000, 'Owner isolation is not enabled.', 1;
-        IF (SELECT COUNT(*) FROM sys.security_predicates WHERE object_id=OBJECT_ID(N'PlanningInternal.OwnerPolicy')) <> 75
-            THROW 51000, 'Owner isolation policy is incomplete.', 1;
         IF OBJECT_ID(N'Identity.AspNetUsers') IS NULL OR OBJECT_ID(N'Planning.HabitBooks') IS NULL
            OR OBJECT_ID(N'Planning.Workouts') IS NULL OR OBJECT_ID(N'Planning.CardioSessions') IS NULL
            OR OBJECT_ID(N'Planning.PlanTimings') IS NULL OR OBJECT_ID(N'Planning.PlanCompletions') IS NULL
            OR OBJECT_ID(N'Planning.SavePlanTiming') IS NULL OR COL_LENGTH(N'Planning.Workouts',N'CompletedAtUtc') IS NULL
            OR OBJECT_ID(N'PlanningInternal.ProvisionOwner') IS NULL
             THROW 51000, 'The account upgrade is incomplete.', 1;
-        IF (SELECT COUNT(*) FROM sys.columns c JOIN sys.tables t ON t.object_id=c.object_id
-            JOIN sys.schemas s ON t.schema_id=s.schema_id WHERE s.name=N'Planning' AND c.name=N'OwnerId') <> 25
-            THROW 51000, 'Not all private tables have an owner.', 1;
         IF NOT EXISTS(SELECT 1 FROM [Identity].AspNetUsers WHERE IsEnabled=1)
             THROW 51000, 'No enabled account exists.', 1;
         """;
