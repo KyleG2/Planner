@@ -11,6 +11,9 @@ Unix it requires no group or other access to the directory and creates the file 
 It refuses to overwrite an existing file. On failure, preserve the incomplete output for
 inspection and use a new path. Schema definitions and object names can be sensitive: keep
 the output private, never paste it into chat, and don't commit it to the repository.
+On the VPS, keep the tool and snapshots outside `/var/lib/planner`: the existing backup
+process archives that entire state directory, so placing inspection packages there makes every
+automatic backup larger. Use a new root-only directory outside the backup scope instead.
 
 The extractor explicitly selects no tables and disables extraction of all table data. Its
 synthetic LocalDB verification should check that the DACPAC contains `model.xml`, metadata,

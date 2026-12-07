@@ -1,0 +1,42 @@
+# Personal planner upgrade rehearsal
+
+Status: **synthetic rehearsal only; no production migration has been finalized or applied**.
+The protected demo and the personal planner remain separate deployments and databases.
+
+The installed personal release reports schema fingerprint
+`c6c2526b5bfea9d434787abf82d79d2fe954d221cd06dedde4ed59c9a19577c5`.
+A protected schema-only snapshot was compared offline against the current SQL project. The
+project does not contain the separately managed Identity schema or server-specific database
+users: a generic schema synchronization reports those objects as removals. Never apply that
+comparison or a generated synchronization script to the personal database.
+
+The shared planning tables have no missing columns in the current model. The observed table
+column additions are nullable scheduling and interval fields and date override fields. The
+current model also introduces history, draft and demo tables and changes procedures, security
+policies and permissions. This inventory is not proof that existing data satisfies all new
+constraints or that the account and runtime configuration is compatible.
+
+A new isolated LocalDB database was initialized from the old **schema only**, excluding
+server-specific users and permissions. It contained no personal table rows. Two fictitious
+accounts and sample routines and entries were added. A draft upgrade was first executed in a
+transaction and rolled back; the old 25-table owner policy and synthetic accounts remained.
+The same draft was then run through the transactional maintenance utility. It completed with
+the new 32-table isolation checks. Both synthetic accounts and their sample records survived;
+cross-owner reads and writes and reads without an owner were blocked. A restricted synthetic
+API principal successfully invoked representative day-plan, schedule and workout procedures.
+The test database and all rehearsal artifacts were retained.
+
+The draft is not a deployable migration. Before considering a live upgrade:
+
+1. Prepare a reviewed, reproducible migration with explicit source and target checks, dependency
+   ordering, per-table isolation validation, and a reviewed permission transition. The current
+   draft replaces a schema-bound security predicate and its policy within one transaction; the
+   production services must be stopped and that transition independently reviewed.
+2. Rehearse against an isolated restored copy of the **actual personal database**, after checking
+   backup integrity, disk capacity, account and file permissions. Verify identities, password
+   hashes, settings, owner-scoped records, access control and representative user workflows.
+3. Test the final program package and full protected login-to-demo routing, including rollback and
+   the existing Tailscale route. Confirm live resource protections before removing the demo gate.
+
+Do not use the synthetic result to skip the restored-copy rehearsal. A failed or incomplete
+rehearsal should leave its files and database in place for review.
