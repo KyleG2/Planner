@@ -26,7 +26,8 @@ def _write_new(path, content):
 
 def finish_retained_backup(*, raw, output_dir, archive_name, recipient, config, remote_base,
                            etc, state, release, schema, inventory, archive_builder, remote_verifier,
-                           age_command=('/usr/bin/age',), rclone_command=('/usr/bin/rclone',)):
+                           age_command=('/usr/bin/age',), rclone_command=('/usr/bin/rclone',),
+                           validate_sources=None):
     """Encrypt and upload a checked snapshot, then verify its remote bytes.
 
     Source files and every partial or completed output are retained. The remote upload uses
@@ -66,6 +67,8 @@ def finish_retained_backup(*, raw, output_dir, archive_name, recipient, config, 
         (release, 'release')], age_command=age_command)
     if _hash(raw) != raw_hash:
         raise ValueError('The source database backup changed during archive creation.')
+    if validate_sources is not None and not validate_sources():
+        raise ValueError('A backup source changed during archive creation.')
     remote = remote_base.rstrip('/') + '/' + archive_name
     result = subprocess.run([*rclone_command, 'copyto', '--config', str(config), '--immutable', '--', str(archive), remote],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=1200)
