@@ -46,9 +46,11 @@ copy of the personal database. The retained backup passed SQL checksum verificat
 copy's migration passed owner-policy, existing-table row-count and account-field digest checks.
 A separate restricted baseline was restored from the same backup, and a binary comparison of
 the original Planning and Identity columns passed across all covered tables and owners, with
-coverage checked against physical row counts. The comparison does not cover newly added columns
-or tables. The live database and services were not migrated or reconfigured. Actual-account
-sign-in and representative workflows on the upgraded application remain separate acceptance work.
+coverage checked against physical row counts. The existing website and API database role
+memberships also passed a read-only inspection; that inspection does not establish effective
+permissions or SQL login authentication. The comparison does not cover newly added columns or
+tables. The live database and services were not migrated or reconfigured. Actual-account sign-in
+and representative workflows on the upgraded application remain separate acceptance work.
 
 The draft is not a deployable migration. Before considering a live upgrade:
 
@@ -74,3 +76,14 @@ existing artifacts. The scheduled backup service is independent of this rehearsa
 
 The restored-copy rehearsal has not yet established application acceptance. A failed or
 incomplete rehearsal should leave its files and databases in place for review.
+
+For a future private login rehearsal, the existing restricted copy must stay intact. The
+`deploy/rehearsal/login_config.py` configuration builder accepts only a separately named AppTest
+database, uses a separate key ring, and binds the application hosts to loopback. It performs no I/O
+and is not a runnable server setup. `tools/Planner.RehearsalAppCopy` prepares a retained backup
+and a separate restricted AppTest copy from the migrated rehearsal, without accessing the live
+database. Its synthetic restore, integrity and existing-target rejection checks have passed; no
+personal AppTest copy or app access has been created by this tool yet. SQL-access isolation,
+proxy, process lifecycle and protected credential handling are still required. A synthetic Chrome check
+confirmed that a secure cookie is returned on `http://localhost`; that does not prove the complete
+SSH-tunnelled sign-in flow or any personal account login.

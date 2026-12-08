@@ -26,9 +26,12 @@ jobs:
           dotnet build tools/Planner.RehearsalMigrate/Planner.RehearsalMigrate.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalCompare/Planner.RehearsalCompare.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalPermissions/Planner.RehearsalPermissions.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalAppCopy/Planner.RehearsalAppCopy.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           python3 Tests/RehearsalGuards.py
           python3 Tests/RehearsalWrapper.py
           python3 Tests/RehearsalCompareWrapper.py
+          python3 Tests/RehearsalLoginConfig.py
+          python3 Tests/RehearsalAppCopyWrapper.py
   deployment-contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

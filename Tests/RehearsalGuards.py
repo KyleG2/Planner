@@ -75,6 +75,19 @@ class RehearsalGuards(unittest.TestCase):
         self.assertNotEqual(remote.returncode, 0)
         self.assertIn('local', remote.stderr)
 
+    def test_application_copy_refuses_live_database_and_remote_server(self):
+        backup = WORK / 'app-copy-backup'
+        data = WORK / 'app-copy-data'
+        backup.mkdir()
+        data.mkdir()
+        live = tool('Planner.RehearsalAppCopy', 'PlannerDb', backup, data)
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('database name is invalid', live.stderr)
+        remote = tool('Planner.RehearsalAppCopy', TARGET, backup, data)
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertEqual(list(backup.iterdir()), [])
+        self.assertEqual(list(data.iterdir()), [])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
