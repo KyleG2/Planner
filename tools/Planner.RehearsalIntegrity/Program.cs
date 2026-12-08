@@ -5,8 +5,8 @@ using Microsoft.Data.SqlClient;
 
 try
 {
-    if (args.Length != 1 || !Regex.IsMatch(args[0], @"^Planner_Rehearsal_20[0-9]{6}_[0-9]{6}_BaselineTest$", RegexOptions.CultureInvariant))
-        throw new SafeError("Supply a restricted rehearsal baseline database.");
+    if (args.Length != 1 || !Regex.IsMatch(args[0], @"^Planner_Rehearsal_20[0-9]{6}_[0-9]{6}_(BaselineTest|CopyTest)$", RegexOptions.CultureInvariant))
+        throw new SafeError("Supply a restricted rehearsal baseline or fresh copy database.");
     var raw = Environment.GetEnvironmentVariable("PLANNER_ADMIN_CONNECTION") ?? throw new SafeError("The private SQL administrator connection is not configured.");
     var settings = new SqlConnectionStringBuilder(raw) { InitialCatalog = "master", Pooling = false };
     if (OperatingSystem.IsWindows())
