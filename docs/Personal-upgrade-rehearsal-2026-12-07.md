@@ -1,6 +1,6 @@
 # Personal planner upgrade rehearsal
 
-Status: **synthetic rehearsal only; no production migration has been finalized or applied**.
+Status: **personal-data copy rehearsal passed initial checks; no production migration has been finalized or applied**.
 The protected demo and the personal planner remain separate deployments and databases.
 
 The installed personal release reports schema fingerprint
@@ -44,9 +44,11 @@ Both fictitious accounts subsequently signed in through temporary local applicat
 On 8 December, the copy-only tools also completed on the VPS against a newly created, restricted
 copy of the personal database. The retained backup passed SQL checksum verification, and the
 copy's migration passed owner-policy, existing-table row-count and account-field digest checks.
-The live database and services were not migrated or reconfigured. Those checks do not compare
-every planning value or establish real-account sign-in on the upgraded application; those remain
-separate acceptance work.
+A separate restricted baseline was restored from the same backup, and a binary comparison of
+the original Planning and Identity columns passed across all covered tables and owners, with
+coverage checked against physical row counts. The comparison does not cover newly added columns
+or tables. The live database and services were not migrated or reconfigured. Actual-account
+sign-in and representative workflows on the upgraded application remain separate acceptance work.
 
 The draft is not a deployable migration. Before considering a live upgrade:
 
@@ -57,11 +59,11 @@ The draft is not a deployable migration. Before considering a live upgrade:
    and its policy within one transaction; the production services must be stopped for an eventual
    live upgrade, and that transition needs independent review.
 2. Complete acceptance against the isolated restored copy of the **actual personal database**.
-   Compare owner-scoped values and settings, validate permissions and representative workflows,
-   and verify real-account sign-in without disclosing credentials. The initial row-count, account
-   digest and owner-policy checks have passed, but are not a substitute for those checks.
+   The existing Planning and Identity values, owner coverage, account digest and owner-policy
+   checks passed; validate application permissions and representative workflows, and verify
+   real-account sign-in without disclosing credentials.
 3. Test the final program package and full protected login-to-demo routing, including rollback and
    the existing Tailscale route. Confirm live resource protections before removing the demo gate.
 
-Do not use the synthetic result to skip the restored-copy rehearsal. A failed or incomplete
-rehearsal should leave its files and database in place for review.
+The restored-copy rehearsal has not yet established application acceptance. A failed or
+incomplete rehearsal should leave its files and databases in place for review.
