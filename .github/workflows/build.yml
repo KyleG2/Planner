@@ -45,6 +45,7 @@ jobs:
           python3 Tests/RehearsalGuardInstaller.py
           python3 Tests/RehearsalSqlProbeWrapper.py
           python3 Tests/RehearsalAppSmoke.py
+          python3 Tests/RehearsalBrowserStart.py
   deployment-contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
