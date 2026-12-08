@@ -66,8 +66,9 @@ The draft is not a deployable migration. Before considering a live upgrade:
    the existing Tailscale route. Confirm live resource protections before removing the demo gate.
 
 The existing personal installer must not be invoked as-is while the instruction to retain files
-and backups applies. Its backup routine removes local archives beyond its retention count, and a
-successful deployment removes its pending-migration marker. Review and prepare a retain-only
+and backups applies. Its backup routine removes local archives beyond its retention count, deletes
+temporary backup files, and drops the restored drill database; a successful deployment also
+removes its pending-migration marker. Review and prepare a retain-only
 deployment path before a live upgrade; do not assume that the ordinary installer preserves all
 existing artifacts. The scheduled backup service is independent of this rehearsal.
 
