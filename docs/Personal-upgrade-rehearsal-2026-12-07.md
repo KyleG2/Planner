@@ -107,5 +107,6 @@ disabled rehearsal SQL logins with `db_owner` only in the test copy. An isolated
 confirmed that these test logins could reach that copy and not another user database; an enabled
 guest grant on the other fixture correctly caused failure while both logins stayed disabled. The
 owner role is more powerful than a normal application login and is acceptable only in the isolated
-copy. No such rehearsal SQL logins have yet been created on the VPS, and safe enable/disable and
-process-lifecycle handling remain unfinished.
+copy. Two such logins have since been created on the VPS, verified disabled and scoped to the
+restricted app copy; no app services have been started. Safe enable/disable and process-lifecycle
+handling remain unfinished.

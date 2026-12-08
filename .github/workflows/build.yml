@@ -30,6 +30,7 @@ jobs:
           dotnet build tools/Planner.RehearsalAppAudit/Planner.RehearsalAppAudit.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalConfigCheck/Planner.RehearsalConfigCheck.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalTestLogins/Planner.RehearsalTestLogins.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalTestLoginStatus/Planner.RehearsalTestLoginStatus.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           python3 Tests/RehearsalGuards.py
           python3 Tests/RehearsalWrapper.py
           python3 Tests/RehearsalCompareWrapper.py

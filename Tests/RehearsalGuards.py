@@ -106,6 +106,14 @@ class RehearsalGuards(unittest.TestCase):
         self.assertNotEqual(remote.returncode, 0)
         self.assertIn('local', remote.stderr.lower())
 
+    def test_test_login_status_refuses_live_database_and_remote_server(self):
+        live = tool('Planner.RehearsalTestLoginStatus', 'PlannerDb')
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('database name is invalid', live.stderr)
+        remote = tool('Planner.RehearsalTestLoginStatus', 'Planner_Rehearsal_20261208_013709_AppTest')
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertIn('local', remote.stderr.lower())
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
