@@ -38,15 +38,33 @@ def build_login_settings(database, web_password, api_password):
     common = {'AllowedHosts': 'localhost;127.0.0.1', 'PlannerIdentity': identity,
               'PlannerDemo': {'Enabled': False, 'EntryUrl': 'https://demo.kylesplanner.co.uk/Demo'},
               'Logging': logging}
+    web_connection = connection('PlannerWeb', web_password)
+    api_connection = connection('PlannerApi', api_password)
     web = dict(deepcopy(common),
-               ConnectionStrings={'PlannerDb': connection('PlannerWeb', web_password)},
+               ConnectionStrings={'PlannerDb': web_connection, 'PlannerIdentity': web_connection},
                PlannerHosting={'BehindReverseProxy': True},
                PlannerApi={'BaseUrl': 'https://127.0.0.1:59291/'},
                Kestrel={'Endpoints': {'Http': {'Url': 'http://127.0.0.1:59293'}}},
                HttpsRedirection={'HttpsPort': 443})
     api = dict(deepcopy(common),
-               ConnectionStrings={'PlannerDb': connection('PlannerApi', api_password)},
+               ConnectionStrings={'PlannerDb': api_connection, 'PlannerIdentity': api_connection},
                Kestrel={'Endpoints': {'Https': {'Url': 'https://127.0.0.1:59291',
                         'Certificate': {'Path': '/etc/planner/api-tls/server.crt',
                                         'KeyPath': '/etc/planner/api-tls/server.key'}}}})
     return web, api
+
+
+def loopback_proxy_config():
+    """Return a fixed, isolated Caddy configuration; the caller must validate it before use."""
+    return '''{
+    admin off
+    auto_https off
+}
+http://localhost:59292, http://127.0.0.1:59292 {
+    bind 127.0.0.1
+    reverse_proxy 127.0.0.1:59293 {
+        header_up Host localhost
+        header_up X-Forwarded-Proto https
+    }
+}
+'''

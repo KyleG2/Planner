@@ -79,7 +79,8 @@ incomplete rehearsal should leave its files and databases in place for review.
 
 For a future private login rehearsal, the existing restricted copy must stay intact. The
 `deploy/rehearsal/login_config.py` configuration builder accepts only a separately named AppTest
-database, uses a separate key ring, and binds the application hosts to loopback. It performs no I/O
+database, explicitly directs both planning and identity connections to that copy, uses a separate
+key ring, and binds the application hosts to loopback. It performs no I/O
 and is not a runnable server setup. `tools/Planner.RehearsalAppCopy` prepares a retained backup
 and a separate restricted AppTest copy from the migrated rehearsal, without accessing the live
 database. Its synthetic restore, integrity and existing-target rejection checks have passed; no
