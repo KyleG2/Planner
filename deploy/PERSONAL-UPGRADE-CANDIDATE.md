@@ -38,6 +38,13 @@ transaction was rolled back. The manual check is in `Tests/FictionalRuntimePermi
 to the named fictional instance and fixture and is not part of normal CI. This strengthens confidence
 in the permission definitions but does not test the actual production users against the server copy.
 
+A further local test in `Tests/ProductionPermissionApp` ran the actual web and API hosts using
+separate fictional SQL logins mapped to the limited website and API database users. A fictional
+account signed in, loaded its routines and calendar, and created and read a draft; another fictional
+owner's routine was not exposed. The hosts were stopped, the fictional logins disabled and the test
+database restricted afterward. It used a development environment and fictional data, so it does not
+replace final production configuration or live-account acceptance.
+
 On the dedicated fictional LocalDB instance, the candidate ran in a transaction on a separate
 synthetic database named `PlannerDb`. Fictional account, owner-record and policy checks passed.
 The fictional pre-upgrade backup was also restored to a *different* restricted database, where
@@ -69,9 +76,12 @@ back successfully without checking.
    `age`, refuses to overwrite an output and retains partial output on failure. An age encrypt/decrypt
    round trip passed on the VPS using fictional data. It does not create, restore, upload or verify a
    real database backup and is not a complete backup procedure.
-4. Before an actual change, obtain a fresh, checksum-verified backup, confirm its off-server copy and
-   rehearse restoration into a new, separate database. Preserve the old release and backup. The
-   `last-backup.json` record alone is not proof of a successful current restore.
+4. A fresh 8 December snapshot was restored to a new restricted server database and passed `CHECKDB`
+   and owner-policy checks. A private local encrypted archive was created and its checksum verified;
+   the original SQL backup and restore were retained. The new encrypted archive has not been uploaded
+   or independently decrypted. Before an actual change, obtain a fresh, checksum-verified backup,
+   confirm its off-server copy and rehearse restoration into a separate database. Preserve the old
+   release and backup. The `last-backup.json` record alone is not proof of a successful current restore.
 5. Prepare and test the login/demo routing and configuration, verify the demo remains separate from
    personal data, and establish account-specific billing and resource safeguards before public access.
 6. Plan downtime and a recovery decision. Restoring an older backup over an active database can
