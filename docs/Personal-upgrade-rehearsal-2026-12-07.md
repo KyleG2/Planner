@@ -93,3 +93,10 @@ been enabled. SQL-access isolation, loaded-configuration and environment verific
 process lifecycle and protected credential handling are still required. A synthetic Chrome check
 confirmed that a secure cookie is returned on `http://localhost`; that does not prove the complete
 SSH-tunnelled sign-in flow or any personal account login.
+
+On a fictitious LocalDB AppTest copy only, temporarily allowing connections demonstrated that
+the synthetic web and API logins could connect, an unrelated synthetic login could not, and the
+website/API permissions and ownerless row filtering behaved as expected. The copy was returned
+to restricted mode after each test. SQL Server does not allow its access-mode change to be wrapped
+in a user transaction, so a separately reviewed recovery guard is required before any analogous
+operation on the personal AppTest copy. No such operation has been performed on the VPS.
