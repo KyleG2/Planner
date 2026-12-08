@@ -132,6 +132,14 @@ class RehearsalGuards(unittest.TestCase):
         self.assertNotEqual(remote.returncode, 0)
         self.assertIn('local', remote.stderr.lower())
 
+    def test_rehearsal_enable_refuses_live_database_and_missing_timer(self):
+        live = tool('Planner.RehearsalEnable', 'PlannerDb')
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('database name is invalid', live.stderr)
+        no_timer = tool('Planner.RehearsalEnable', 'Planner_Rehearsal_20261208_013709_AppTest')
+        self.assertNotEqual(no_timer.returncode, 0)
+        self.assertIn('expiry timer is required', no_timer.stderr)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -33,6 +33,7 @@ jobs:
           dotnet build tools/Planner.RehearsalTestLoginStatus/Planner.RehearsalTestLoginStatus.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalLoginGuard/Planner.RehearsalLoginGuard.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalSqlProbe/Planner.RehearsalSqlProbe.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalEnable/Planner.RehearsalEnable.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           python3 Tests/RehearsalGuards.py
           python3 Tests/RehearsalWrapper.py
           python3 Tests/RehearsalCompareWrapper.py
@@ -43,6 +44,7 @@ jobs:
           python3 Tests/RehearsalStopGuard.py
           python3 Tests/RehearsalGuardInstaller.py
           python3 Tests/RehearsalSqlProbeWrapper.py
+          python3 Tests/RehearsalAppSmoke.py
   deployment-contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
