@@ -20,7 +20,7 @@ def build_login_settings(database, web_password, api_password):
             raise ValueError('The protected runtime configuration is invalid.')
 
     stamp = match.group(1)
-    key_ring = str(PurePosixPath('/opt/planner-login-rehearsals') / stamp / 'keys')
+    key_ring = str(PurePosixPath('/opt/planner-rehearsal-shared') / stamp / 'keys')
 
     def connection(user, password):
         quoted = '"' + password.replace('"', '""') + '"'
@@ -75,10 +75,11 @@ def application_command(database, part):
     match = re.fullmatch(r'Planner_Rehearsal_(20[0-9]{6}_[0-9]{6})_AppTest', database)
     if not match or part not in ('web', 'api'):
         raise ValueError('Use a separately named application rehearsal database and host.')
-    root = PurePosixPath('/opt/planner-login-rehearsals') / match.group(1)
+    stamp = match.group(1)
+    credentials = PurePosixPath('/run/credentials') / ('planner-rehearsal-' + part + '-' + stamp + '.service') / 'config'
     release = PurePosixPath('/opt/planner-demo/releases/planner-demo-feedback-20261207-review4')
     assembly = release / part / ('Planner App.dll' if part == 'web' else 'Planner.Api.dll')
-    return ['/usr/bin/env', '-i', 'PATH=/usr/bin:/bin', 'HOME=' + str(root),
+    return ['/usr/bin/env', '-i', 'PATH=/usr/bin:/bin', 'HOME=/',
             'ASPNETCORE_ENVIRONMENT=Production', 'DOTNET_ENVIRONMENT=Production', 'DOTNET_NOLOGO=1',
-            'DOTNET_CLI_TELEMETRY_OPTOUT=1', 'PLANNER_CONFIG_FILE=' + str(root / (part + '.private.json')),
+            'DOTNET_CLI_TELEMETRY_OPTOUT=1', 'PLANNER_CONFIG_FILE=' + str(credentials),
             '/usr/bin/dotnet', str(assembly)]

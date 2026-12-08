@@ -37,6 +37,7 @@ jobs:
           python3 Tests/RehearsalWrapper.py
           python3 Tests/RehearsalCompareWrapper.py
           python3 Tests/RehearsalLoginConfig.py
+          python3 Tests/RehearsalLoginSettings.py
           python3 Tests/RehearsalAppCopyWrapper.py
           python3 Tests/RehearsalTestLoginsWrapper.py
           python3 Tests/RehearsalStopGuard.py

@@ -24,7 +24,7 @@ class LoginRehearsalConfiguration(unittest.TestCase):
             self.assertEqual(settings['ConnectionStrings']['PlannerIdentity'], settings['ConnectionStrings']['PlannerDb'])
             self.assertNotIn('Database=PlannerDb;', settings['ConnectionStrings']['PlannerDb'])
             self.assertIn('Encrypt=True;TrustServerCertificate=False;', settings['ConnectionStrings']['PlannerDb'])
-            self.assertEqual(settings['PlannerIdentity']['KeyRingPath'], '/opt/planner-login-rehearsals/20261208_013709/keys')
+            self.assertEqual(settings['PlannerIdentity']['KeyRingPath'], '/opt/planner-rehearsal-shared/20261208_013709/keys')
             self.assertFalse(settings['PlannerDemo']['Enabled'])
             self.assertEqual(settings['AllowedHosts'], 'localhost;127.0.0.1')
         self.assertIn('User ID=PlannerRehearsalWeb_20261208_013709;', web['ConnectionStrings']['PlannerDb'])
@@ -33,7 +33,7 @@ class LoginRehearsalConfiguration(unittest.TestCase):
         self.assertEqual(web['Kestrel']['Endpoints']['Http']['Url'], 'http://127.0.0.1:59293')
         self.assertEqual(api['Kestrel']['Endpoints']['Https']['Url'], 'https://127.0.0.1:59291')
         web['PlannerIdentity']['KeyRingPath'] = 'synthetic change'
-        self.assertEqual(api['PlannerIdentity']['KeyRingPath'], '/opt/planner-login-rehearsals/20261208_013709/keys')
+        self.assertEqual(api['PlannerIdentity']['KeyRingPath'], '/opt/planner-rehearsal-shared/20261208_013709/keys')
 
     def test_refuses_live_or_existing_rehearsal_names(self):
         for database in ('PlannerDb', 'Planner_Rehearsal_20261208_013709_CopyTest',
@@ -64,7 +64,7 @@ class LoginRehearsalConfiguration(unittest.TestCase):
             command = module.application_command(self.database, kind)
             self.assertEqual(command[:2], ['/usr/bin/env', '-i'])
             self.assertIn('ASPNETCORE_ENVIRONMENT=Production', command)
-            self.assertIn('PLANNER_CONFIG_FILE=/opt/planner-login-rehearsals/20261208_013709/' + kind + '.private.json', command)
+            self.assertIn('PLANNER_CONFIG_FILE=/run/credentials/planner-rehearsal-' + kind + '-20261208_013709.service/config', command)
             self.assertIn('/opt/planner-demo/releases/planner-demo-feedback-20261207-review4/', command[-1])
             self.assertNotIn('/opt/planner/current', ' '.join(command))
         with self.assertRaises(ValueError):
@@ -92,6 +92,11 @@ class LoginRehearsalConfiguration(unittest.TestCase):
         web['Kestrel']['Endpoints']['Extra'] = {'Url': 'http://0.0.0.0:80'}
         self.assertNotEqual(self.check_with_sql_client('web', web).returncode, 0)
         self.assertNotEqual(self.check_with_sql_client('web', web, 'PlannerDb').returncode, 0)
+
+    def test_checker_rejects_the_personal_key_ring(self):
+        web, _ = module.build_login_settings(self.database, self.web_password, self.api_password)
+        web['PlannerIdentity']['KeyRingPath'] = '/opt/planner/current/keys'
+        self.assertNotEqual(self.check_with_sql_client('web', web).returncode, 0)
 
 
 if __name__ == '__main__':

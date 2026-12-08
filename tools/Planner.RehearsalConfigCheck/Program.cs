@@ -26,7 +26,7 @@ try
         planner.Password.Length is < 24 or > 128 || planner.ConnectionString != identity.ConnectionString)
         throw new InvalidOperationException();
     var protection = root.GetProperty("PlannerIdentity");
-    if (protection.GetProperty("KeyRingPath").GetString() != "/opt/planner-login-rehearsals/" + match.Groups[1].Value + "/keys" ||
+    if (protection.GetProperty("KeyRingPath").GetString() != "/opt/planner-rehearsal-shared/" + match.Groups[1].Value + "/keys" ||
         protection.GetProperty("CertificatePath").GetString() != "/etc/planner/login-keys/protection.crt" ||
         protection.GetProperty("CertificateKeyPath").GetString() != "/etc/planner/login-keys/protection.key")
         throw new InvalidOperationException();
