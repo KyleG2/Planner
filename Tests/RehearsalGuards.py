@@ -14,7 +14,9 @@ TARGET = 'Planner_Rehearsal_20261207_230000_CopyTest'
 CONNECTION = 'Server=remote.example;User ID=fake;Password=fake;Encrypt=True;TrustServerCertificate=False'
 ENV = dict(os.environ, PLANNER_ADMIN_CONNECTION=CONNECTION, PLANNER_DATABASE='PlannerDb',
            PLANNER_REHEARSAL_WEB_PASSWORD='FictionalWebToken_1234567890abcdefghAa1!',
-           PLANNER_REHEARSAL_API_PASSWORD='FictionalApiToken_1234567890abcdefghAa1!')
+           PLANNER_REHEARSAL_API_PASSWORD='FictionalApiToken_1234567890abcdefghAa1!',
+           PLANNER_REHEARSAL_WEB_SID_SHA256='0' * 64,
+           PLANNER_REHEARSAL_API_SID_SHA256='1' * 64)
 
 
 def tool(name, *args):
@@ -119,6 +121,14 @@ class RehearsalGuards(unittest.TestCase):
         self.assertNotEqual(live.returncode, 0)
         self.assertIn('database name is invalid', live.stderr)
         remote = tool('Planner.RehearsalLoginGuard', 'pin', 'Planner_Rehearsal_20261208_013709_AppTest')
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertIn('local', remote.stderr.lower())
+
+    def test_sql_probe_refuses_live_database(self):
+        live = tool('Planner.RehearsalSqlProbe', 'PlannerDb')
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('database name is invalid', live.stderr)
+        remote = tool('Planner.RehearsalSqlProbe', 'Planner_Rehearsal_20261208_013709_AppTest')
         self.assertNotEqual(remote.returncode, 0)
         self.assertIn('local', remote.stderr.lower())
 
