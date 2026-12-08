@@ -29,6 +29,13 @@ covered planner and account values matched. These copies and their backups conta
 must remain restricted on the VPS. Selected original runtime grants, denials and role memberships
 also passed a later read-only metadata audit; that audit did not establish effective permissions.
 
+On the dedicated fictional LocalDB instance, the matching limited web and API users were impersonated
+against synthetic data. Representative planner and schedule procedures, website read denials and
+owner-isolation checks passed. The fixture was returned to restricted mode and the API test
+transaction was rolled back. The manual check is in `Tests/FictionalRuntimePermissions`; it is tied
+to the named fictional instance and fixture and is not part of normal CI. This strengthens confidence
+in the permission definitions but does not test the actual production users against the server copy.
+
 On the dedicated fictional LocalDB instance, the candidate ran in a transaction on a separate
 synthetic database named `PlannerDb`. Fictional account, owner-record and policy checks passed.
 The fictional pre-upgrade backup was also restored to a *different* restricted database, where
