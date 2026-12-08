@@ -65,6 +65,10 @@ back successfully without checking.
 3. Prepare and test a deployment and backup procedure that retains all existing files and backups.
    The current `deploy/planner_server.py` backup and deploy paths remove temporary files, old backup
    files and other artifacts, so they must not be used while retention is requested.
+   `deploy/retained_archive.py` is an unintegrated building block that streams a tar archive through
+   `age`, refuses to overwrite an output and retains partial output on failure. An age encrypt/decrypt
+   round trip passed on the VPS using fictional data. It does not create, restore, upload or verify a
+   real database backup and is not a complete backup procedure.
 4. Before an actual change, obtain a fresh, checksum-verified backup, confirm its off-server copy and
    rehearse restoration into a new, separate database. Preserve the old release and backup. The
    `last-backup.json` record alone is not proof of a successful current restore.
