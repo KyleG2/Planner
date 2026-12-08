@@ -38,6 +38,7 @@ jobs:
           dotnet build tools/Planner.RehearsalEnable/Planner.RehearsalEnable.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           python3 Tests/RehearsalGuards.py
           python3 Tests/PersonalUpgradeCandidate.py
+          python3 Tests/RetainedArchive.py
           python3 Tests/RehearsalWrapper.py
           python3 Tests/RehearsalCompareWrapper.py
           python3 Tests/RehearsalLoginConfig.py
