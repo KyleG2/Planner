@@ -80,8 +80,11 @@ back successfully without checking.
    `CHECKDB` and owner-policy checks. Its encrypted archive was uploaded to the configured OneDrive
    backup folder with owner approval, and its off-server bytes matched the retained local archive.
    The original SQL backup, restore, encrypted archive and verification receipt were retained.
-   This particular encrypted archive has not yet been independently decrypted using the owner's
-   recovery key. Before an actual change, obtain a fresh, checksum-verified backup, confirm its
+   The owner’s local recovery key subsequently decrypted and authenticated a checksum-matching copy
+   of the encrypted archive; the streamed SQL backup hash matched the backup already restored and
+   checked on the VPS. No decrypted files were written and the key was not displayed or uploaded.
+   This links the tests by checksums; it was not a separate restore of the downloaded archive.
+   Before an actual change, obtain a fresh, checksum-verified backup, confirm its
    off-server copy and rehearse restoration into a separate database. Preserve the old release and
    backup. The `last-backup.json` record alone is not proof of a successful current restore.
 5. Prepare and test the login/demo routing and configuration, verify the demo remains separate from
