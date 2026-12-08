@@ -65,5 +65,11 @@ The draft is not a deployable migration. Before considering a live upgrade:
 3. Test the final program package and full protected login-to-demo routing, including rollback and
    the existing Tailscale route. Confirm live resource protections before removing the demo gate.
 
+The existing personal installer must not be invoked as-is while the instruction to retain files
+and backups applies. Its backup routine removes local archives beyond its retention count, and a
+successful deployment removes its pending-migration marker. Review and prepare a retain-only
+deployment path before a live upgrade; do not assume that the ordinary installer preserves all
+existing artifacts. The scheduled backup service is independent of this rehearsal.
+
 The restored-copy rehearsal has not yet established application acceptance. A failed or
 incomplete rehearsal should leave its files and databases in place for review.
