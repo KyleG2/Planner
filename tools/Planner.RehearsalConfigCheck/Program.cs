@@ -18,7 +18,7 @@ try
     var strings = root.GetProperty("ConnectionStrings");
     var planner = new SqlConnectionStringBuilder(strings.GetProperty("PlannerDb").GetString());
     var identity = new SqlConnectionStringBuilder(strings.GetProperty("PlannerIdentity").GetString());
-    var expectedUser = args[0] == "web" ? "PlannerWeb" : "PlannerApi";
+    var expectedUser = (args[0] == "web" ? "PlannerRehearsalWeb_" : "PlannerRehearsalApi_") + match.Groups[1].Value;
     if (!string.Equals(planner.DataSource, "tcp:localhost,1433", StringComparison.OrdinalIgnoreCase) ||
         planner.InitialCatalog != args[1] || planner.UserID != expectedUser || planner.IntegratedSecurity ||
         planner.TrustServerCertificate || planner.Encrypt == SqlConnectionEncryptOption.Optional ||

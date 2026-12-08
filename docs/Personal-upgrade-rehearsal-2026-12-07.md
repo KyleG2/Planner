@@ -80,7 +80,8 @@ incomplete rehearsal should leave its files and databases in place for review.
 For a future private login rehearsal, the existing restricted copy must stay intact. The
 `deploy/rehearsal/login_config.py` configuration builder accepts only a separately named AppTest
 database, explicitly directs both planning and identity connections to that copy, uses a separate
-key ring, and binds the application hosts to loopback. `Planner.RehearsalConfigCheck` separately
+key ring, uses separately named rehearsal SQL logins, and binds the application hosts to loopback.
+`Planner.RehearsalConfigCheck` separately
 parses the SQL connection strings and rejects a live database, differing account connection,
 unexpected listener or key path. A draft process command clears inherited environment variables
 and pins the reviewed release path; it still needs process sandbox and lifecycle enforcement.
@@ -100,3 +101,11 @@ website/API permissions and ownerless row filtering behaved as expected. The cop
 to restricted mode after each test. SQL Server does not allow its access-mode change to be wrapped
 in a user transaction, so a separately reviewed recovery guard is required before any analogous
 operation on the personal AppTest copy. No such operation has been performed on the VPS.
+
+A separate synthetic test showed an alternative that keeps `RESTRICTED_USER` enabled: dedicated
+disabled rehearsal SQL logins with `db_owner` only in the test copy. An isolated LocalDB fixture
+confirmed that these test logins could reach that copy and not another user database; an enabled
+guest grant on the other fixture correctly caused failure while both logins stayed disabled. The
+owner role is more powerful than a normal application login and is acceptable only in the isolated
+copy. No such rehearsal SQL logins have yet been created on the VPS, and safe enable/disable and
+process-lifecycle handling remain unfinished.

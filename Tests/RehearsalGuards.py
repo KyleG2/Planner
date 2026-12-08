@@ -12,7 +12,9 @@ WORK = ROOT / 'tmp' / ('rehearsal-guards-' + uuid.uuid4().hex)
 WORK.mkdir(mode=0o700, parents=True, exist_ok=False)
 TARGET = 'Planner_Rehearsal_20261207_230000_CopyTest'
 CONNECTION = 'Server=remote.example;User ID=fake;Password=fake;Encrypt=True;TrustServerCertificate=False'
-ENV = dict(os.environ, PLANNER_ADMIN_CONNECTION=CONNECTION, PLANNER_DATABASE='PlannerDb')
+ENV = dict(os.environ, PLANNER_ADMIN_CONNECTION=CONNECTION, PLANNER_DATABASE='PlannerDb',
+           PLANNER_REHEARSAL_WEB_PASSWORD='FictionalWebToken_1234567890abcdefghAa1!',
+           PLANNER_REHEARSAL_API_PASSWORD='FictionalApiToken_1234567890abcdefghAa1!')
 
 
 def tool(name, *args):
@@ -95,6 +97,14 @@ class RehearsalGuards(unittest.TestCase):
         remote = tool('Planner.RehearsalAppAudit', 'Planner_Rehearsal_20261208_013709_AppTest')
         self.assertNotEqual(remote.returncode, 0)
         self.assertIn('local', remote.stderr)
+
+    def test_test_logins_refuse_live_database(self):
+        live = tool('Planner.RehearsalTestLogins', 'PlannerDb')
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('database name is invalid', live.stderr)
+        remote = tool('Planner.RehearsalTestLogins', 'Planner_Rehearsal_20261208_013709_AppTest')
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertIn('local', remote.stderr.lower())
 
 
 if __name__ == '__main__':

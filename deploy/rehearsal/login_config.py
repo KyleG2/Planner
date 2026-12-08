@@ -38,8 +38,8 @@ def build_login_settings(database, web_password, api_password):
     common = {'AllowedHosts': 'localhost;127.0.0.1', 'PlannerIdentity': identity,
               'PlannerDemo': {'Enabled': False, 'EntryUrl': 'https://demo.kylesplanner.co.uk/Demo'},
               'Logging': logging}
-    web_connection = connection('PlannerWeb', web_password)
-    api_connection = connection('PlannerApi', api_password)
+    web_connection = connection('PlannerRehearsalWeb_' + stamp, web_password)
+    api_connection = connection('PlannerRehearsalApi_' + stamp, api_password)
     web = dict(deepcopy(common),
                ConnectionStrings={'PlannerDb': web_connection, 'PlannerIdentity': web_connection},
                PlannerHosting={'BehindReverseProxy': True},
