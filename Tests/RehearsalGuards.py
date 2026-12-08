@@ -67,6 +67,14 @@ class RehearsalGuards(unittest.TestCase):
         self.assertNotEqual(remote.returncode, 0)
         self.assertEqual(list(data.iterdir()), [])
 
+    def test_role_inspection_refuses_live_database_and_remote_server(self):
+        live = tool('Planner.RehearsalPermissions', 'PlannerDb')
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('restricted rehearsal copy', live.stderr)
+        remote = tool('Planner.RehearsalPermissions', TARGET)
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertIn('local', remote.stderr)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
