@@ -68,3 +68,17 @@ http://localhost:59292, http://127.0.0.1:59292 {
     }
 }
 '''
+
+
+def application_command(database, part):
+    """Return an argument vector with an empty inherited environment; never launch it here."""
+    match = re.fullmatch(r'Planner_Rehearsal_(20[0-9]{6}_[0-9]{6})_AppTest', database)
+    if not match or part not in ('web', 'api'):
+        raise ValueError('Use a separately named application rehearsal database and host.')
+    root = PurePosixPath('/opt/planner-login-rehearsals') / match.group(1)
+    release = PurePosixPath('/opt/planner-demo/releases/planner-demo-feedback-20261207-review4')
+    assembly = release / part / ('Planner App.dll' if part == 'web' else 'Planner.Api.dll')
+    return ['/usr/bin/env', '-i', 'PATH=/usr/bin:/bin', 'HOME=' + str(root),
+            'ASPNETCORE_ENVIRONMENT=Production', 'DOTNET_ENVIRONMENT=Production', 'DOTNET_NOLOGO=1',
+            'DOTNET_CLI_TELEMETRY_OPTOUT=1', 'PLANNER_CONFIG_FILE=' + str(root / (part + '.private.json')),
+            '/usr/bin/dotnet', str(assembly)]

@@ -82,7 +82,9 @@ For a future private login rehearsal, the existing restricted copy must stay int
 database, explicitly directs both planning and identity connections to that copy, uses a separate
 key ring, and binds the application hosts to loopback. `Planner.RehearsalConfigCheck` separately
 parses the SQL connection strings and rejects a live database, differing account connection,
-unexpected listener or key path. The builder performs no I/O
+unexpected listener or key path. A draft process command clears inherited environment variables
+and pins the reviewed release path; it still needs process sandbox and lifecycle enforcement.
+The builder performs no I/O
 and is not a runnable server setup. `tools/Planner.RehearsalAppCopy` prepares a retained backup
 and a separate restricted AppTest copy from the migrated rehearsal, without accessing the live
 database. Its synthetic restore, integrity and existing-target rejection checks have passed. A

@@ -59,6 +59,17 @@ class LoginRehearsalConfiguration(unittest.TestCase):
         self.assertIn('header_up X-Forwarded-Proto https', config)
         self.assertNotIn('0.0.0.0', config)
 
+    def test_process_uses_clean_environment_and_pinned_release(self):
+        for kind in ('web', 'api'):
+            command = module.application_command(self.database, kind)
+            self.assertEqual(command[:2], ['/usr/bin/env', '-i'])
+            self.assertIn('ASPNETCORE_ENVIRONMENT=Production', command)
+            self.assertIn('PLANNER_CONFIG_FILE=/opt/planner-login-rehearsals/20261208_013709/' + kind + '.private.json', command)
+            self.assertIn('/opt/planner-demo/releases/planner-demo-feedback-20261207-review4/', command[-1])
+            self.assertNotIn('/opt/planner/current', ' '.join(command))
+        with self.assertRaises(ValueError):
+            module.application_command('PlannerDb', 'web')
+
     def check_with_sql_client(self, kind, settings, database=None):
         dll = ROOT / 'tools/Planner.RehearsalConfigCheck/bin/Release/net10.0/Planner.RehearsalConfigCheck.dll'
         return subprocess.run(['dotnet', str(dll), kind, database or self.database],
