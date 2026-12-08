@@ -29,6 +29,7 @@ jobs:
           dotnet build tools/Planner.RehearsalAppCopy/Planner.RehearsalAppCopy.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalAppAudit/Planner.RehearsalAppAudit.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalGrantAudit/Planner.RehearsalGrantAudit.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalIntegrity/Planner.RehearsalIntegrity.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalConfigCheck/Planner.RehearsalConfigCheck.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalTestLogins/Planner.RehearsalTestLogins.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
           dotnet build tools/Planner.RehearsalTestLoginStatus/Planner.RehearsalTestLoginStatus.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904

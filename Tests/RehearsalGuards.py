@@ -116,6 +116,14 @@ class RehearsalGuards(unittest.TestCase):
         self.assertNotEqual(remote.returncode, 0)
         self.assertIn('local', remote.stderr.lower())
 
+    def test_integrity_audit_refuses_live_database_and_remote_server(self):
+        live = tool('Planner.RehearsalIntegrity', 'PlannerDb')
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('baseline', live.stderr.lower())
+        remote = tool('Planner.RehearsalIntegrity', 'Planner_Rehearsal_20261208_013709_BaselineTest')
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertIn('local', remote.stderr.lower())
+
     def test_test_login_status_refuses_live_database_and_remote_server(self):
         live = tool('Planner.RehearsalTestLoginStatus', 'PlannerDb')
         self.assertNotEqual(live.returncode, 0)
