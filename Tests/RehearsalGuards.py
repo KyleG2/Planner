@@ -55,6 +55,18 @@ class RehearsalGuards(unittest.TestCase):
         self.assertNotEqual(tampered.returncode, 0)
         self.assertIn('checksum does not match', tampered.stderr)
 
+    def test_comparison_refuses_live_database_and_remote_server(self):
+        backup = WORK / 'comparison-fixture.bak'
+        backup.write_bytes(b'fixture')
+        data = WORK / 'comparison-data'
+        data.mkdir()
+        live = tool('Planner.RehearsalCompare', 'PlannerDb', backup, data)
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('database name is invalid', live.stderr)
+        remote = tool('Planner.RehearsalCompare', TARGET, backup, data)
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertEqual(list(data.iterdir()), [])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

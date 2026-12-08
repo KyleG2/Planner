@@ -40,7 +40,13 @@ the migration checksum, ran it transactionally on that restricted synthetic copy
 that the existing planning/Identity table row counts, account data digest and owner isolation
 remained intact. It refuses the live database name, unrestricted copies and changed scripts.
 Both fictitious accounts subsequently signed in through temporary local application hosts.
-These utilities have not yet been exercised on the VPS or against a restored personal backup.
+
+On 8 December, the copy-only tools also completed on the VPS against a newly created, restricted
+copy of the personal database. The retained backup passed SQL checksum verification, and the
+copy's migration passed owner-policy, existing-table row-count and account-field digest checks.
+The live database and services were not migrated or reconfigured. Those checks do not compare
+every planning value or establish real-account sign-in on the upgraded application; those remain
+separate acceptance work.
 
 The draft is not a deployable migration. Before considering a live upgrade:
 
@@ -50,9 +56,10 @@ The draft is not a deployable migration. Before considering a live upgrade:
    isolation validation and permissions. The draft replaces a schema-bound security predicate
    and its policy within one transaction; the production services must be stopped for an eventual
    live upgrade, and that transition needs independent review.
-2. Rehearse against an isolated restored copy of the **actual personal database**, after checking
-   backup integrity, disk capacity, account and file permissions. Verify identities, password
-   hashes, settings, owner-scoped records, access control and representative user workflows.
+2. Complete acceptance against the isolated restored copy of the **actual personal database**.
+   Compare owner-scoped values and settings, validate permissions and representative workflows,
+   and verify real-account sign-in without disclosing credentials. The initial row-count, account
+   digest and owner-policy checks have passed, but are not a substitute for those checks.
 3. Test the final program package and full protected login-to-demo routing, including rollback and
    the existing Tailscale route. Confirm live resource protections before removing the demo gate.
 
