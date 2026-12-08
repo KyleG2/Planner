@@ -80,11 +80,14 @@ incomplete rehearsal should leave its files and databases in place for review.
 For a future private login rehearsal, the existing restricted copy must stay intact. The
 `deploy/rehearsal/login_config.py` configuration builder accepts only a separately named AppTest
 database, explicitly directs both planning and identity connections to that copy, uses a separate
-key ring, and binds the application hosts to loopback. It performs no I/O
+key ring, and binds the application hosts to loopback. `Planner.RehearsalConfigCheck` separately
+parses the SQL connection strings and rejects a live database, differing account connection,
+unexpected listener or key path. The builder performs no I/O
 and is not a runnable server setup. `tools/Planner.RehearsalAppCopy` prepares a retained backup
 and a separate restricted AppTest copy from the migrated rehearsal, without accessing the live
-database. Its synthetic restore, integrity and existing-target rejection checks have passed; no
-personal AppTest copy or app access has been created by this tool yet. SQL-access isolation,
-proxy, process lifecycle and protected credential handling are still required. A synthetic Chrome check
+database. Its synthetic restore, integrity and existing-target rejection checks have passed. A
+personal AppTest copy was later created on the VPS and remains restricted; no app access has
+been enabled. SQL-access isolation, loaded-configuration and environment verification, proxy,
+process lifecycle and protected credential handling are still required. A synthetic Chrome check
 confirmed that a secure cookie is returned on `http://localhost`; that does not prove the complete
 SSH-tunnelled sign-in flow or any personal account login.

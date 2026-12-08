@@ -1,5 +1,7 @@
 """Check the isolated login configuration without SQL, credentials or running services."""
 import importlib.util
+import json
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -56,6 +58,29 @@ class LoginRehearsalConfiguration(unittest.TestCase):
         self.assertIn('reverse_proxy 127.0.0.1:59293', config)
         self.assertIn('header_up X-Forwarded-Proto https', config)
         self.assertNotIn('0.0.0.0', config)
+
+    def check_with_sql_client(self, kind, settings, database=None):
+        dll = ROOT / 'tools/Planner.RehearsalConfigCheck/bin/Release/net10.0/Planner.RehearsalConfigCheck.dll'
+        return subprocess.run(['dotnet', str(dll), kind, database or self.database],
+                              input=json.dumps(settings), text=True, capture_output=True, timeout=20)
+
+    def test_actual_sql_parser_accepts_quoted_password_and_rejects_wrong_identity(self):
+        web, api = module.build_login_settings(self.database, 'synthetic-";Database=PlannerDb;123456', self.api_password)
+        for kind, settings in (('web', web), ('api', api)):
+            result = self.check_with_sql_client(kind, settings)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('synthetic-', result.stdout + result.stderr)
+        web['ConnectionStrings']['PlannerIdentity'] = web['ConnectionStrings']['PlannerIdentity'].replace(
+            'Database=' + self.database + ';', 'Database=PlannerDb;')
+        result = self.check_with_sql_client('web', web)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('synthetic-', result.stdout + result.stderr)
+
+    def test_checker_rejects_extra_listener_and_live_database_argument(self):
+        web, _ = module.build_login_settings(self.database, self.web_password, self.api_password)
+        web['Kestrel']['Endpoints']['Extra'] = {'Url': 'http://0.0.0.0:80'}
+        self.assertNotEqual(self.check_with_sql_client('web', web).returncode, 0)
+        self.assertNotEqual(self.check_with_sql_client('web', web, 'PlannerDb').returncode, 0)
 
 
 if __name__ == '__main__':
