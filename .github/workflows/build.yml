@@ -40,6 +40,7 @@ jobs:
           python3 Tests/PersonalUpgradeCandidate.py
           python3 Tests/RetainedArchive.py
           python3 Tests/RetainedBackupVerify.py
+          python3 Tests/RetainedBackupFinish.py
           python3 Tests/RehearsalWrapper.py
           python3 Tests/RehearsalCompareWrapper.py
           python3 Tests/RehearsalLoginConfig.py
