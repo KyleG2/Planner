@@ -28,6 +28,8 @@ account and existing-row checks; a separately restored baseline comparison found
 covered planner and account values matched. These copies and their backups contain private data and
 must remain restricted on the VPS. Selected original runtime grants, denials and role memberships
 also passed a later read-only metadata audit; that audit did not establish effective permissions.
+The separately restored pre-upgrade server baseline also passed `DBCC CHECKDB` and selected original
+owner-policy metadata checks. That result applies to this retained restore, not to any newer backup.
 
 On the dedicated fictional LocalDB instance, the matching limited web and API users were impersonated
 against synthetic data. Representative planner and schedule procedures, website read denials and
