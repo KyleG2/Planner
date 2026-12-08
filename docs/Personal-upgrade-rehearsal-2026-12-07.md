@@ -110,3 +110,9 @@ owner role is more powerful than a normal application login and is acceptable on
 copy. Two such logins have since been created on the VPS, verified disabled and scoped to the
 restricted app copy; no app services have been started. Safe enable/disable and process-lifecycle
 handling remain unfinished.
+
+`Planner.RehearsalLoginGuard` can pin hashes of the two disabled login identities and disable only
+those matching identities; it reports failure if a test SQL session remains. The draft shutdown
+wrapper stops only specifically named rehearsal units with matching descriptions. Both were tested
+locally with fictitious logins, but a reviewed time limit, reboot guard and isolated app launcher
+must be installed and verified before either real rehearsal login is enabled.
