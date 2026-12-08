@@ -76,12 +76,14 @@ back successfully without checking.
    `age`, refuses to overwrite an output and retains partial output on failure. An age encrypt/decrypt
    round trip passed on the VPS using fictional data. It does not create, restore, upload or verify a
    real database backup and is not a complete backup procedure.
-4. A fresh 8 December snapshot was restored to a new restricted server database and passed `CHECKDB`
-   and owner-policy checks. A private local encrypted archive was created and its checksum verified;
-   the original SQL backup and restore were retained. The new encrypted archive has not been uploaded
-   or independently decrypted. Before an actual change, obtain a fresh, checksum-verified backup,
-   confirm its off-server copy and rehearse restoration into a separate database. Preserve the old
-   release and backup. The `last-backup.json` record alone is not proof of a successful current restore.
+4. The 8 December 15:09 UTC snapshot was restored to a new restricted server database and passed
+   `CHECKDB` and owner-policy checks. Its encrypted archive was uploaded to the configured OneDrive
+   backup folder with owner approval, and its off-server bytes matched the retained local archive.
+   The original SQL backup, restore, encrypted archive and verification receipt were retained.
+   This particular encrypted archive has not yet been independently decrypted using the owner's
+   recovery key. Before an actual change, obtain a fresh, checksum-verified backup, confirm its
+   off-server copy and rehearse restoration into a separate database. Preserve the old release and
+   backup. The `last-backup.json` record alone is not proof of a successful current restore.
 5. Prepare and test the login/demo routing and configuration, verify the demo remains separate from
    personal data, and establish account-specific billing and resource safeguards before public access.
 6. Plan downtime and a recovery decision. Restoring an older backup over an active database can
