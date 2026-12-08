@@ -255,6 +255,7 @@ async function run(){
  check(active.title,'Morning','Cancel leaves active name alone');check(active.nodes.length,2,'Cancel discards added structure');
  await freshDraft();await input('#draft-name','Retained after failure');await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');failPublish=true;await click('#draft-publish');await until('document.querySelector("#draft-error").textContent.includes("source changed")');
  check(active.title,'Morning','Rejected publish leaves active data unchanged');check(await js('!document.querySelector("#draft-conflict-help").hidden&&!document.querySelector("#draft-download").disabled'),true,'Conflict exposes review and draft export tools');check([...rows.values()].find(r=>r.state==='Open').working.title,'Retained after failure','Rejected publish retains draft');
+ await until('!document.querySelector("#draft-publish").disabled');
  failPublish=false;uncertainPublish=true;await click('#draft-publish');await until('document.querySelector("#destination")');check(active.title,'Retained after failure','Uncertain response resolves committed receipt');uncertainPublish=false;
  await freshDraft();failSave=true;await input('#draft-name','Unsynced tab');await until('document.querySelector("#draft-publish").disabled&&document.querySelector("#draft-error").textContent.includes("another tab")');
  check(await js('Object.keys(sessionStorage).some(k=>k.startsWith("planner.structural.")&&sessionStorage[k].includes("Unsynced tab"))'),true,'Conflict retains local recovery');check(active.title,'Morning','Conflict leaves active data alone');failSave=false;
@@ -623,6 +624,7 @@ async function run(){
  await freshDraft();await input('#draft-name','Tour routine');await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');
  failPublish=true;await click('#draft-publish');await until('document.querySelector("#draft-error").textContent.includes("source changed")');
  check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.routine ?? null'),null,'A rejected routine publish is not counted');
+ await until('!document.querySelector("#draft-publish").disabled');
  failPublish=false;await click('#draft-publish');await until('document.querySelector("#destination")');
  check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.routine'),'completed','A published routine edit counts');
  assert.deepEqual(errors,[],'Browser runtime errors');console.log(checks+' browser checks passed across to-do choices, help, drafts, conflicts, habit history and workout removal.');
