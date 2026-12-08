@@ -88,6 +88,14 @@ class RehearsalGuards(unittest.TestCase):
         self.assertEqual(list(backup.iterdir()), [])
         self.assertEqual(list(data.iterdir()), [])
 
+    def test_app_audit_refuses_live_database_and_remote_server(self):
+        live = tool('Planner.RehearsalAppAudit', 'PlannerDb')
+        self.assertNotEqual(live.returncode, 0)
+        self.assertIn('separate application rehearsal copy', live.stderr)
+        remote = tool('Planner.RehearsalAppAudit', 'Planner_Rehearsal_20261208_013709_AppTest')
+        self.assertNotEqual(remote.returncode, 0)
+        self.assertIn('local', remote.stderr)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
