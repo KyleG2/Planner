@@ -84,9 +84,26 @@ def main():
     args = parser.parse_args()
     with open(args.inventory, encoding='utf-8') as source:
         inventory = json.load(source)
-    if not isinstance(inventory, dict) or set(inventory) != {'asOf', 'backups'}:
-        raise ValueError('Inventory must contain exactly asOf and backups.')
-    print(json.dumps({'dryRun': True, 'decisions': plan(inventory['asOf'], inventory['backups'])}, indent=2))
+    print(json.dumps(review(inventory), indent=2))
+
+
+def review(inventory):
+    """Create a dry-run review, respecting which destinations actually contain a file."""
+    if not isinstance(inventory, dict) or set(inventory) not in ({'asOf', 'backups'}, {'asOf', 'backups', 'locations'}):
+        raise ValueError('Inventory must contain asOf and backups, with optional locations.')
+    decisions = plan(inventory['asOf'], inventory['backups'])
+    if 'locations' in inventory:
+        locations = inventory['locations']
+        if not isinstance(locations, dict) or set(locations) != {row['id'] for row in decisions}:
+            raise ValueError('Locations must match the backup inventory.')
+        for row in decisions:
+            location = locations[row['id']]
+            if not isinstance(location, dict) or set(location) != {'local', 'remote'} or any(type(v) is not bool for v in location.values()):
+                raise ValueError('Backup locations must have local and remote booleans.')
+            row.update(localPresent=location['local'], remotePresent=location['remote'],
+                       localCandidate=location['local'] and not row['keepLocal'],
+                       remoteCandidate=location['remote'] and not row['keepRemote'])
+    return {'dryRun': True, 'decisions': decisions}
 
 
 if __name__ == '__main__':

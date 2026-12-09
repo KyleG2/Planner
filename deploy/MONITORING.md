@@ -43,7 +43,10 @@ The configuration step prompts for the Gmail sender, recipient and app password 
 the password, then sends a test email. Confirm it arrives. Do not run the installation over an
 existing monitor: the `install` commands would replace files. Diagnose existing failures instead.
 
-`retention_plan.py` is a **dry-run only** planning tool. It takes a reviewed JSON inventory, with
+`retention_inventory.py` inventories the trusted local backup tree and configured OneDrive folder
+without deleting files. It records past verification, but does not independently re-read remote
+bytes. Save its output in a private location and pass it to `retention_plan.py`, a **dry-run only**
+planning tool. The inventory has
 an `asOf` timestamp and backup entries carrying `id`, `createdAt`, `verified` and `protected`.
 It proposes keeping all local archives for seven UTC calendar days, all remote archives for 30
 days, and then eight weekly and 12 monthly remote archives;

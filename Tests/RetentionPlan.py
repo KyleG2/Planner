@@ -35,5 +35,14 @@ class RetentionTests(unittest.TestCase):
                      [backup('x','2026-12-01T00:00:00Z',verified='yes')]):
             with self.subTest(rows=rows), self.assertRaises(ValueError): module.plan(now, rows)
 
+    def test_location_inventory_never_marks_a_missing_copy_for_cleanup(self):
+        row = backup('old', '2025-01-01T00:00:00Z')
+        inventory = {'asOf':'2026-12-09T00:00:00Z', 'backups':[row], 'locations':{'old':{'local':False,'remote':True}}}
+        decision = module.review(inventory)['decisions'][0]
+        self.assertFalse(decision['localCandidate'])
+        self.assertTrue(decision['remoteCandidate'])
+        inventory['locations']['old']['remote'] = 'yes'
+        with self.assertRaises(ValueError): module.review(inventory)
+
 
 if __name__ == '__main__': unittest.main()

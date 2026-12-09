@@ -25,8 +25,10 @@ count once. Never automatically delete the protected archives, old archives with
 evidence, failed-run artifacts, raw SQL backups, restricted restored databases or their files.
 The old archives must not be marked verified solely because their filenames exist in OneDrive.
 
-`retention_plan.py` calculates a dry run and does not delete anything. A reviewed, fail-closed
-executor, real inventory integration, independent verification, tests and an exact candidate list
+`retention_inventory.py` prepares a read-only receipt and filename inventory, and
+`retention_plan.py` calculates a dry run. Neither deletes anything. The inventory records past
+verification; it does not re-read remote bytes. A reviewed, fail-closed executor, independent
+verification, deployment tests and an exact candidate list
 are still required before any automatic cleanup can be enabled. In particular, retention of raw
 SQL backups and restored databases still needs a separate policy; those copies consume disk even
 if old encrypted archives are eventually pruned. The hourly disk alert is the current safeguard.
