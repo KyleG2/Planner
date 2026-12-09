@@ -25,6 +25,14 @@ count once. Never automatically delete the protected archives, old archives with
 evidence, failed-run artifacts, raw SQL backups, restricted restored databases or their files.
 The old archives must not be marked verified solely because their filenames exist in OneDrive.
 
+A fresh read-only review on 9 December found five receipt-backed archives, 50 unmatched or
+unverified names and **zero proposed deletion operations**. An integrated rehearsal exercised
+the approval gate and deletion adapter together on Linux with fictional files, including wrong
+approval and changed-remote cases; it did not touch actual archives. It used a simulated remote,
+not OneDrive, and did not exercise the production runner or concurrent changes. No cleanup was
+installed or enabled. The remote verification/delete race still requires a safe resolution or
+explicitly limited operational procedure before a real application.
+
 `retention_inventory.py` prepares a read-only receipt and filename inventory, and
 `retention_plan.py` calculates a dry run. `retention_executor.py` prepares exact actions and an
 approval digest, checks two remote safety anchors and tests a fail-closed policy gate using a

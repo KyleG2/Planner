@@ -31,7 +31,10 @@
     // Manual selections survive month navigation in this tab and retain the settings version from
     // when selection began.
     const draftKey = "planner.schedule.selection.v1";
-    let draft = null, busy = false, writeBlocked = false, todayFocusHandled = false, showEstimates = false;
+    const historyPreferenceKey = "planner.schedule.history-estimates.v1";
+    let showEstimates = false;
+    try { showEstimates = localStorage.getItem(historyPreferenceKey) === "true"; } catch { }
+    let draft = null, busy = false, writeBlocked = false, todayFocusHandled = false;
     const modalElement = $("#schedule-modal");
     const modal = modalElement ? new bootstrap.Modal(modalElement) : null;
     let modalGeneration = 0;
@@ -193,13 +196,8 @@
                 : "No bank-holiday calendar has been downloaded yet.";
             return;
         }
-        const estimateControls = $("#history-estimate-controls");
-        if (estimateControls) {
-            estimateControls.hidden = !!activeDate || !state.days.some(day => day.historyStatus === "Unavailable" || day.historyStatus === "Estimated");
-            $("#history-estimates").checked = showEstimates;
-            $("#history-estimates").disabled = !!draft || busy;
-            $("#history-estimate-warning").hidden = !showEstimates;
-        }
+        const estimateWarning = $("#history-estimate-warning");
+        if (estimateWarning) estimateWarning.hidden = !!activeDate || !state.days.some(day => day.historyStatus === "Estimated");
         const dayView = !!activeDate && !draft;
         $("#schedule-day-tools").hidden = !dayView;
         if (dayView) {
@@ -265,14 +263,21 @@
         }
         document.dispatchEvent(new CustomEvent("planner:schedule-rendered", { detail: { state, activeDate, calendarMonth, selecting: !!draft } }));
     }
-    $("#history-estimates")?.addEventListener("change", async event => {
-        const previous = showEstimates;
-        showEstimates = event.target.checked;
-        event.target.disabled = true;
-        try { await reloadState(); }
-        catch (error) { showEstimates = previous; event.target.checked = previous; notify(error.message, true); }
-        finally { event.target.disabled = false; }
-    });
+    const historyToggle = $("#history-estimates");
+    if (historyToggle) {
+        historyToggle.checked = showEstimates;
+        historyToggle.addEventListener("change", event => {
+            try {
+                localStorage.setItem(historyPreferenceKey, String(event.target.checked));
+                showEstimates = event.target.checked;
+                $("#history-setting-status").textContent = "Saved on this browser.";
+            } catch {
+                event.target.checked = showEstimates;
+                $("#history-setting-status").textContent = "This browser could not save the preference.";
+            }
+        });
+        historyToggle.dataset.ready = "true";
+    }
     function renderDay() {
         const day = state.days.find(d => d.date === activeDate); if (!day) return;
         const normalWorkday = !!(state.settings.workWeekMask & (1 << ((dateObject(day.date).getUTCDay() + 6) % 7)));
@@ -495,6 +500,11 @@
         location.href = "/Print/Day?" + query;
     });
     $("#view-day-plan")?.addEventListener("click", event => { if (!canLeaveDayEditor()) event.preventDefault(); });
-    window.PlannerSchedule = { reload: reloadState, get state() { return state; }, get selecting() { return !!draft; } };
+    Object.defineProperties(window.PlannerSchedule, {
+        reload: { value: reloadState, configurable: true },
+        state: { get() { return state; }, configurable: true },
+        selecting: { get() { return !!draft; }, configurable: true }
+    });
     render();
+    if (!settingsPage && !activeDate && showEstimates) reloadState().catch(error => notify(error.message, true));
 })();

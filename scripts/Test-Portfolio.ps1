@@ -25,7 +25,7 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Demo deployment contract checks failed.'}
     & python 'Tests/LoginPortal.py'
     if($LASTEXITCODE -ne 0){throw 'Login portal isolation checks failed.'}
-    & python -m unittest Tests.RetainedPreupgrade Tests.RetentionInventory Tests.RetentionPlan Tests.RetentionExecutor Tests.RetentionAdapter Tests.RetentionRunner Tests.PlannerMonitor Tests.MonitorMail
+    & python -m unittest Tests.RetainedPreupgrade Tests.RetentionInventory Tests.RetentionPlan Tests.RetentionExecutor Tests.RetentionAdapter Tests.RetentionRunner Tests.RetentionIntegration Tests.PlannerMonitor Tests.MonitorMail
     if($LASTEXITCODE -ne 0){throw 'Backup, retention and monitoring checks failed.'}
     if($Browser){
         if(-not(Test-Path -LiteralPath $Chrome -PathType Leaf)){throw 'Supply -Chrome with the installed Chrome executable.'}

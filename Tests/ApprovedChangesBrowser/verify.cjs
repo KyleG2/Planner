@@ -46,6 +46,7 @@ async function serve(event){
  if(body)writes.push({path:p,body});
  if(p==='/Entries/Context')return send(event,200,context);
  if(p==='/Schedule')return send(event,200,page('calendar'),'text/html');
+ if(p==='/Routines/Picker')return send(event,200,{items:[{id:1,name:'Morning',typeCode:'Regular',createdOnUtc:'2026-11-01T00:00:00Z'}],totalPages:1});
  if(p==='/Entries/Calendar'){
   const counts=[0,5,4,2,1,0,0],items=[];
   for(let i=0;i<42;i++){
@@ -580,6 +581,7 @@ async function run(){
  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
 
  await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
+ await js('localStorage.removeItem("planner.schedule.history-estimates.v1")');
  await visit('/Schedule','document.querySelectorAll("#calendar-grid .calendar-day").length===42&&document.querySelector(".calendar-entry-chip")');
  const cells=await js(`[...document.querySelectorAll("#calendar-grid .calendar-day")].map(cell=>({
   plans:cell.querySelectorAll(".routine-chip,.calendar-entry-chip").length,
@@ -591,18 +593,31 @@ async function run(){
  check(cells[2].label.includes('6 plans'),true,'Accessible day labels retain the full plan count');
  check(Math.max(...cells.map(cell=>cell.height))-Math.min(...cells.map(cell=>cell.height))<1.5,true,'Busy first week, today and bank holidays use equal-height rows');
  await screenshot('calendar-desktop');
+ await click('#manage-routines');
+ await click('[data-edit-rule="1"]');
+ await until('document.querySelector("[data-schedule=repeat]")');
+ check(await js('typeof PlannerSchedule.reload + "/" + typeof PlannerSchedule.open'), 'function/function', 'Calendar retains both refresh and shared schedule editor');
+ await js('PlannerEntries.close()');
+ await click('#manage-routines');await click('#add-scheduled-routine');await until('document.querySelector("[data-pick]")');
+ await click('[data-pick="1"]');await until('document.querySelector("[data-schedule=repeat]")');
+ check(await js('!!document.querySelector("[data-schedule=repeat]")'),true,'Choosing an existing routine opens its schedule editor');
+ await js('PlannerEntries.close()');
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'The compact calendar fits a phone');
  check(await js('document.querySelectorAll(".calendar-day .compact-count")[2].textContent'),'6 plans','Phone counts retain plans hidden by the desktop preview');
  estimateFixture=true;
- await visit('/Schedule','document.querySelector("#history-estimates") && !document.querySelector("#history-estimate-controls").hidden');
+ await visit('/Settings','document.querySelector("#history-estimates")?.dataset.ready === "true"');
  check(await js('document.querySelector("#history-estimates").checked'),false,'Past estimates are opt-in');
- await click('#history-estimates');await until('!document.querySelector("#history-estimate-warning").hidden');
+ await click('#history-estimates');
+ await visit('/Schedule','document.querySelector("#history-estimate-warning") && !document.querySelector("#history-estimate-warning").hidden');
  check(lastEstimateQuery,'true','Explicit estimate request reaches the server');
  check(await js('document.querySelector("#calendar-grid .calendar-day").getAttribute("aria-label").includes("Estimated from current settings")'),true,'Estimated date is labelled for assistive technology');
  check(await js('document.querySelector("#history-estimate-warning").textContent.includes("may differ")'),true,'Estimate warning explains the limitation');
- await click('#history-estimates');await until('document.querySelector("#history-estimate-warning").hidden');
- check(lastEstimateQuery,'false','Estimates can be hidden again');
+ await visit('/Settings','document.querySelector("#history-estimates") && document.querySelector("#history-estimates").checked');
+ check(await js('document.querySelector("#history-estimates").checked'),true,'The preference persists on this browser');
+ await click('#history-estimates');
+ await visit('/Schedule','document.querySelector("#calendar-grid .calendar-day")');
+ check(await js('document.querySelector("#history-estimate-warning").hidden'),true,'Estimates can be hidden again');
  estimateFixture=false;
  const expectedHints={'demo-calendar':'Ideas for the schedule','demo-schedule-day':'Ideas for this day','demo-day-plan':'Ideas for your day','demo-routine-search':'Ideas for routines','demo-routine-detail':'Ideas for this routine','demo-todo-search':'Ideas for to-dos','demo-todo-detail':'Ideas for this to-do','demo-habits':'Ideas for habits','demo-workout':'Ideas for this workout'};
  for(const [name,summary] of Object.entries(expectedHints)){
