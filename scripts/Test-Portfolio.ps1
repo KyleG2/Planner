@@ -13,7 +13,7 @@ try {
         & dotnet build $project --configuration Release -m:1 --verbosity minimal '-warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904'
         if($LASTEXITCODE -ne 0){throw "Build/dependency audit failed: $project"}
     }
-    foreach($name in @('ScheduleRules','EntryRules','WorkoutRules','ApprovedChanges','PlanFeatures','BrowserOwner','ProductionHosting','DemoSessions')){
+    foreach($name in @('ScheduleRules','EntryRules','WorkoutRules','ApprovedChanges','PlanFeatures','BrowserOwner','ProductionHosting','DemoSessions','Signout','DemoTrafficLimits')){
         & dotnet build "Tests/$name/$name.csproj" --configuration Release -m:1 --verbosity minimal
         if($LASTEXITCODE -ne 0){throw "Assertion harness build failed: $name"}
         & dotnet "Tests/$name/bin/Release/net10.0/$name.dll"
@@ -25,6 +25,8 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Demo deployment contract checks failed.'}
     & python 'Tests/LoginPortal.py'
     if($LASTEXITCODE -ne 0){throw 'Login portal isolation checks failed.'}
+    & python -m unittest Tests.RetainedPreupgrade Tests.RetentionInventory Tests.RetentionPlan Tests.RetentionExecutor Tests.RetentionAdapter Tests.RetentionRunner Tests.RetentionIntegration Tests.PlannerMonitor Tests.MonitorMail
+    if($LASTEXITCODE -ne 0){throw 'Backup, retention and monitoring checks failed.'}
     if($Browser){
         if(-not(Test-Path -LiteralPath $Chrome -PathType Leaf)){throw 'Supply -Chrome with the installed Chrome executable.'}
         foreach($pair in @(@('DemoBrowser','tmp/demo-interface-review'),@('ApprovedChangesBrowser','tmp/portfolio-regression'),@('PrintingBrowser','tmp/printing-regression'))){

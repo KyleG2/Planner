@@ -22,3 +22,10 @@ test('calendar names and entry titles are escaped before inserting markup',()=>{
  assert(!result.html.includes('<img'));assert(!result.html.includes('<script>'));assert(result.html.includes('&lt;img'));
  assert(result.html.includes('entry-inactive'));
 });
+test('missing and estimated history have distinct accessible labels',()=>{
+ const label=sandbox.window.PlannerCalendarNavigation.dayLabel;
+ const day={date:'2026-11-19',routines:[],isHoliday:false,isWorkday:false};
+ assert.match(label({...day,historyStatus:'Unavailable'},0),/History unavailable/);
+ assert.match(label({...day,historyStatus:'Estimated'},0),/Estimated from current settings/);
+ assert.doesNotMatch(label({...day,historyStatus:'Captured'},0),/Estimated/);
+});

@@ -55,7 +55,7 @@ sealed class FixtureResponses:HttpMessageHandler{
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){
         if(request.Method!=HttpMethod.Get)throw new Exception("Fixture renderer attempted a mutation");
         object result=request.RequestUri!.AbsolutePath switch{
-            "/api/schedule"=>new {month="2026-11-01",today="2026-11-24",maxDate="2028-11-30",settings=new {bankHolidaysAreDaysOff=false,bankHolidayRegion="scotland",workWeekMask=31,version="AAAAAAAAAAE="},days=CalendarDays(),managedRoutines=Array.Empty<object>()},
+            "/api/schedule"=>new {month="2026-11-01",today="2026-11-24",maxDate="2028-11-30",settings=new {bankHolidaysAreDaysOff=false,bankHolidayRegion="scotland",workWeekMask=31,version="AAAAAAAAAAE="},days=CalendarDays(),managedRoutines=new[]{new{id=1,name="Morning",typeCode="Regular",weekdayMask=1,weekdayMode="A",dayKind="W"}}},
             "/api/routines"=>new {items=Array.Empty<object>(),pageNumber=1,pageSize=10,totalCount=0,totalPages=0},
             "/api/entries/2"=>new {entry=new {id=2,title="Shopping checklist",type="R",version="AAAAAAAAAAE=",isScheduled=false,isRecurring=true},
                 context=new {today="2026-11-24",maxDate="2028-11-30",calendarVersion="AAAAAAAAAAE="},isActive=false,isLocked=true,isTemplate=false,

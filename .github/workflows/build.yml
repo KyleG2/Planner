@@ -9,6 +9,49 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  rehearsal-tool-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and check rehearsal boundaries
+        run: |
+          dotnet build tools/Planner.SchemaSnapshot/Planner.SchemaSnapshot.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalRestore/Planner.RehearsalRestore.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalMigrate/Planner.RehearsalMigrate.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalCompare/Planner.RehearsalCompare.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalPermissions/Planner.RehearsalPermissions.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalAppCopy/Planner.RehearsalAppCopy.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalAppAudit/Planner.RehearsalAppAudit.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalGrantAudit/Planner.RehearsalGrantAudit.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalIntegrity/Planner.RehearsalIntegrity.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalConfigCheck/Planner.RehearsalConfigCheck.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalTestLogins/Planner.RehearsalTestLogins.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalTestLoginStatus/Planner.RehearsalTestLoginStatus.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalLoginGuard/Planner.RehearsalLoginGuard.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalSqlProbe/Planner.RehearsalSqlProbe.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          dotnet build tools/Planner.RehearsalEnable/Planner.RehearsalEnable.csproj -c Release -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
+          python3 Tests/RehearsalGuards.py
+          python3 Tests/PersonalUpgradeCandidate.py
+          python3 Tests/RetainedArchive.py
+          python3 Tests/RetainedBackupVerify.py
+          python3 Tests/RetainedBackupFinish.py
+          python3 Tests/RehearsalWrapper.py
+          python3 Tests/RehearsalCompareWrapper.py
+          python3 Tests/RehearsalLoginConfig.py
+          python3 Tests/RehearsalLoginSettings.py
+          python3 Tests/RehearsalAppCopyWrapper.py
+          python3 Tests/RehearsalTestLoginsWrapper.py
+          python3 Tests/RehearsalStopGuard.py
+          python3 Tests/RehearsalGuardInstaller.py
+          python3 Tests/RehearsalSqlProbeWrapper.py
+          python3 Tests/RehearsalAppSmoke.py
+          python3 Tests/RehearsalBrowserStart.py
   deployment-contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

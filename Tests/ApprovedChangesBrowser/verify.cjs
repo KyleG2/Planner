@@ -14,7 +14,7 @@ const template=()=>({title:'Morning',type:'Regular',start:null,entry:null,savedE
 let active=template(),rows=new Map(),counter=1,failPublish=false,uncertainPublish=false,failSave=false,workoutSaves=0;
 let settingsSaved=false,settingsFailure=false,renameFailure=false,todoTitle="Phone dentist",listDate=null;
 let referenceFailure=false,scheduleFailure=false;
-let tourFixture=false, tourCheckFailure=false, tourHabitFailure=false, hintFixture=false;
+let tourFixture=false, tourCheckFailure=false, tourHabitFailure=false, hintFixture=false, estimateFixture=false, lastEstimateQuery=null;
 const referenceOptions=[{id:4,name:'Morning stretch',typeCode:'Regular'},{id:5,name:'Morning walk',typeCode:'Regular'}];
 const workoutHtml=fs.readFileSync(path.join(dir,'workout.html'),'utf8');
 let workout=JSON.parse(workoutHtml.match(/id="workout-bootstrap">([\s\S]*?)<\/script>/)[1]);
@@ -38,7 +38,7 @@ const habitPage={today:'2026-11-24',editableFrom:'2026-11-19',canEditLayout:true
  {id:'recorded',title:'Protein',kind:'number',match:'all',dependencies:[],versions:[]},
  {id:'automatic',title:'Target',kind:'success',match:'all',dependencies:[{kind:'number',habitId:'number',comparison:'over',threshold:'20'}],versions:[{from:'2026-11-01',title:'Target',kind:'success',match:'all',dependencies:[{kind:'workout',workoutKind:'any'}]},{from:'2026-11-24',title:'Target',kind:'success',match:'all',dependencies:[{kind:'number',habitId:'number',comparison:'over',threshold:'20'}]}]}
  ],records:[{habitId:'number',date:'2026-11-23',value:'8',version:version(1)},{habitId:'retired',date:'2026-11-19',value:'22:00',version:version(1)},{habitId:'recorded',date:'2026-11-23',value:'95',version:version(1)}]}};
-function page(name,boot){if(hintFixture && ['calendar','day-plan','habits'].includes(name))name='demo-'+name;let html=fs.readFileSync(path.join(dir,name+'.html'),'utf8');if(boot)html=html.replace(/(id="structural-bootstrap">)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(boot)+'$2');if(tourFixture)html=html.replace('data-planner-demo="false"','data-planner-demo="true"').replace(/(<script src="\/js\/site\.js[^\"]*"><\/script>)/,'$1<script src="/js/demo-tour.js"></script>');return html;}
+function page(name,boot){if(hintFixture && ['calendar','day-plan','habits'].includes(name))name='demo-'+name;let html=fs.readFileSync(path.join(dir,name+'.html'),'utf8');if(estimateFixture&&name==='calendar')html=html.replace('"historyStatus":"Live"','"historyStatus":"Unavailable"');if(boot)html=html.replace(/(id="structural-bootstrap">)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(boot)+'$2');if(tourFixture)html=html.replace('data-planner-demo="false"','data-planner-demo="true"').replace(/(<script src="\/js\/site\.js[^\"]*"><\/script>)/,'$1<script src="/js/demo-tour.js"></script>');return html;}
 async function serve(event){
  const url=new URL(event.request.url),p=url.pathname,body=event.request.postData?JSON.parse(event.request.postData):null;
  if(url.origin!==base)return cdp('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'});
@@ -46,6 +46,7 @@ async function serve(event){
  if(body)writes.push({path:p,body});
  if(p==='/Entries/Context')return send(event,200,context);
  if(p==='/Schedule')return send(event,200,page('calendar'),'text/html');
+ if(p==='/Routines/Picker')return send(event,200,{items:[{id:1,name:'Morning',typeCode:'Regular',createdOnUtc:'2026-11-01T00:00:00Z'}],totalPages:1});
  if(p==='/Entries/Calendar'){
   const counts=[0,5,4,2,1,0,0],items=[];
   for(let i=0;i<42;i++){
@@ -59,7 +60,15 @@ async function serve(event){
   if(settingsFailure)return send(event,400,{detail:'Rejected test setting'});
   settingsSaved=body.bankHolidaysAreDaysOff;return send(event,200,{saved:true});
  }
- if(p==='/Schedule/Data')return send(event,200,{...context,month:'2026-11-01',days:[],managedRoutines:[],settings:{bankHolidayRegion:'scotland',bankHolidaysAreDaysOff:settingsSaved,version:version(1)}});
+ if(p==='/Schedule/Data'){
+  if(estimateFixture){
+   lastEstimateQuery=url.searchParams.get('includeEstimates');
+   const data=JSON.parse(page('calendar').match(/id="schedule-data">([\s\S]*?)<\/script>/)[1]);
+   data.days[0].historyStatus=lastEstimateQuery==='true'?'Estimated':'Unavailable';data.days[0].canEdit=false;
+   return send(event,200,data);
+  }
+  return send(event,200,{...context,month:'2026-11-01',days:[],managedRoutines:[],settings:{bankHolidayRegion:'scotland',bankHolidaysAreDaysOff:settingsSaved,version:version(1)}});
+ }
  if(p==='/Plans/Rename'){
   if(renameFailure)return send(event,409,{detail:'Resume or discard the open editing draft.'});
   todoTitle=body.title;return send(event,200,{saved:true});
@@ -255,6 +264,7 @@ async function run(){
  check(active.title,'Morning','Cancel leaves active name alone');check(active.nodes.length,2,'Cancel discards added structure');
  await freshDraft();await input('#draft-name','Retained after failure');await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');failPublish=true;await click('#draft-publish');await until('document.querySelector("#draft-error").textContent.includes("source changed")');
  check(active.title,'Morning','Rejected publish leaves active data unchanged');check(await js('!document.querySelector("#draft-conflict-help").hidden&&!document.querySelector("#draft-download").disabled'),true,'Conflict exposes review and draft export tools');check([...rows.values()].find(r=>r.state==='Open').working.title,'Retained after failure','Rejected publish retains draft');
+ await until('!document.querySelector("#draft-publish").disabled');
  failPublish=false;uncertainPublish=true;await click('#draft-publish');await until('document.querySelector("#destination")');check(active.title,'Retained after failure','Uncertain response resolves committed receipt');uncertainPublish=false;
  await freshDraft();failSave=true;await input('#draft-name','Unsynced tab');await until('document.querySelector("#draft-publish").disabled&&document.querySelector("#draft-error").textContent.includes("another tab")');
  check(await js('Object.keys(sessionStorage).some(k=>k.startsWith("planner.structural.")&&sessionStorage[k].includes("Unsynced tab"))'),true,'Conflict retains local recovery');check(active.title,'Morning','Conflict leaves active data alone');failSave=false;
@@ -571,6 +581,7 @@ async function run(){
  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
 
  await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
+ await js('localStorage.removeItem("planner.schedule.history-estimates.v1")');
  await visit('/Schedule','document.querySelectorAll("#calendar-grid .calendar-day").length===42&&document.querySelector(".calendar-entry-chip")');
  const cells=await js(`[...document.querySelectorAll("#calendar-grid .calendar-day")].map(cell=>({
   plans:cell.querySelectorAll(".routine-chip,.calendar-entry-chip").length,
@@ -582,9 +593,32 @@ async function run(){
  check(cells[2].label.includes('6 plans'),true,'Accessible day labels retain the full plan count');
  check(Math.max(...cells.map(cell=>cell.height))-Math.min(...cells.map(cell=>cell.height))<1.5,true,'Busy first week, today and bank holidays use equal-height rows');
  await screenshot('calendar-desktop');
+ await click('#manage-routines');
+ await click('[data-edit-rule="1"]');
+ await until('document.querySelector("[data-schedule=repeat]")');
+ check(await js('typeof PlannerSchedule.reload + "/" + typeof PlannerSchedule.open'), 'function/function', 'Calendar retains both refresh and shared schedule editor');
+ await js('PlannerEntries.close()');
+ await click('#manage-routines');await click('#add-scheduled-routine');await until('document.querySelector("[data-pick]")');
+ await click('[data-pick="1"]');await until('document.querySelector("[data-schedule=repeat]")');
+ check(await js('!!document.querySelector("[data-schedule=repeat]")'),true,'Choosing an existing routine opens its schedule editor');
+ await js('PlannerEntries.close()');
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'The compact calendar fits a phone');
  check(await js('document.querySelectorAll(".calendar-day .compact-count")[2].textContent'),'6 plans','Phone counts retain plans hidden by the desktop preview');
+ estimateFixture=true;
+ await visit('/Settings','document.querySelector("#history-estimates")?.dataset.ready === "true"');
+ check(await js('document.querySelector("#history-estimates").checked'),false,'Past estimates are opt-in');
+ await click('#history-estimates');
+ await visit('/Schedule','document.querySelector("#history-estimate-warning") && !document.querySelector("#history-estimate-warning").hidden');
+ check(lastEstimateQuery,'true','Explicit estimate request reaches the server');
+ check(await js('document.querySelector("#calendar-grid .calendar-day").getAttribute("aria-label").includes("Estimated from current settings")'),true,'Estimated date is labelled for assistive technology');
+ check(await js('document.querySelector("#history-estimate-warning").textContent.includes("may differ")'),true,'Estimate warning explains the limitation');
+ await visit('/Settings','document.querySelector("#history-estimates") && document.querySelector("#history-estimates").checked');
+ check(await js('document.querySelector("#history-estimates").checked'),true,'The preference persists on this browser');
+ await click('#history-estimates');
+ await visit('/Schedule','document.querySelector("#calendar-grid .calendar-day")');
+ check(await js('document.querySelector("#history-estimate-warning").hidden'),true,'Estimates can be hidden again');
+ estimateFixture=false;
  const expectedHints={'demo-calendar':'Ideas for the schedule','demo-schedule-day':'Ideas for this day','demo-day-plan':'Ideas for your day','demo-routine-search':'Ideas for routines','demo-routine-detail':'Ideas for this routine','demo-todo-search':'Ideas for to-dos','demo-todo-detail':'Ideas for this to-do','demo-habits':'Ideas for habits','demo-workout':'Ideas for this workout'};
  for(const [name,summary] of Object.entries(expectedHints)){
   const fixture=page(name);check(fixture.includes(summary),true,'Demo page shows its contextual suggestion: '+name);
@@ -623,6 +657,7 @@ async function run(){
  await freshDraft();await input('#draft-name','Tour routine');await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');
  failPublish=true;await click('#draft-publish');await until('document.querySelector("#draft-error").textContent.includes("source changed")');
  check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.routine ?? null'),null,'A rejected routine publish is not counted');
+ await until('!document.querySelector("#draft-publish").disabled');
  failPublish=false;await click('#draft-publish');await until('document.querySelector("#destination")');
  check(await js('JSON.parse(localStorage.getItem("planner.demo-tour.v1")).steps.routine'),'completed','A published routine edit counts');
  assert.deepEqual(errors,[],'Browser runtime errors');console.log(checks+' browser checks passed across to-do choices, help, drafts, conflicts, habit history and workout removal.');

@@ -89,6 +89,9 @@ Check((await days.GetAsync(today.AddDays(-1),default)).HistoryStatus=="Unavailab
 var calendar=await new ScheduleService(schedule,clock,null,plans).GetAsync(2026,11);
 Check(calendar.Days.Single(d=>d.Date==today).HistoryStatus=="Captured"&&calendar.Days.Single(d=>d.Date==today).Routines.Count==2,"Month calendar uses captured routine assignments");
 Check(calendar.Days.Single(d=>d.Date==today.AddDays(-1)).HistoryStatus=="Unavailable","Month calendar labels uncaptured history");
+var estimates=await new ScheduleService(schedule,clock,null,plans).GetAsync(2026,11,includeEstimates:true);
+Check(estimates.Days.Single(d=>d.Date==today).HistoryStatus=="Captured"&&estimates.Days.Single(d=>d.Date==today).Routines.Count==2,"Estimates never replace a captured day");
+Check(estimates.Days.Single(d=>d.Date==today.AddDays(-1)) is {HistoryStatus:"Estimated",CanEdit:false,Routines.Count:2},"Missing history uses current routine rules only on explicit request and remains read-only");
 Check((await entryService.CalendarAsync(today,today,default)).Items.Any(i=>i.Id==4),"Past permanent link remains captured independently of checklist state");
 clock.Now=clock.Now.AddDays(-1);
 var features=new PlanFeatureService(plans,entries,clock);

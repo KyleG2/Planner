@@ -1,17 +1,32 @@
 param([string]$ReleaseId = ('planner-' + (Get-Date -Format 'yyyyMMdd-HHmmss')))
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Build releases with PowerShell 7 so the reviewed schema fingerprint is reproducible.' }
 if ($ReleaseId -notmatch '^planner-[A-Za-z0-9-]{1,64}$') { throw 'Use a release name beginning planner- and containing only letters, numbers and hyphens.' }
 $plannerRoot = Split-Path $PSScriptRoot -Parent
 $outputRoot = Join-Path $PSScriptRoot 'artifacts'
 $release = Join-Path $outputRoot $ReleaseId
 if (Test-Path -LiteralPath $release) { throw 'This release directory already exists. Choose a new release name.' }
+$publishRoot = Join-Path $plannerRoot "tmp/$ReleaseId-publish-input"
+if (Test-Path -LiteralPath $publishRoot) { throw 'This publish input directory already exists. Choose a new release name.' }
 New-Item -ItemType Directory -Path $release -Force | Out-Null
-$projects = [ordered]@{ web='Planner App/Planner App.csproj'; api='Planner.Api/Planner.Api.csproj'; accounts='Planner.Accounts/Planner.Accounts.csproj'; maintenance='Planner.Deployment/Planner.Deployment.csproj' }
+New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
+$projects = [ordered]@{ web='Planner App/Planner App.csproj'; api='Planner.Api/Planner.Api.csproj'; accounts='Planner.Accounts/Planner.Accounts.csproj'; maintenance='Planner.Deployment/Planner.Deployment.csproj'; 'retained-restore'='tools/Planner.RehearsalRestore/Planner.RehearsalRestore.csproj'; 'retained-integrity'='tools/Planner.RehearsalIntegrity/Planner.RehearsalIntegrity.csproj' }
 foreach ($name in $projects.Keys) {
-    & dotnet publish (Join-Path $plannerRoot $projects[$name]) --configuration Release --no-self-contained -p:UseAppHost=false -m:1 /nr:false --output (Join-Path $release $name) --nologo
+    $published = Join-Path $publishRoot $name
+    $destination = Join-Path $release $name
+    & dotnet publish (Join-Path $plannerRoot $projects[$name]) --configuration Release --no-self-contained -p:UseAppHost=false -m:1 /nr:false --output $published --nologo
     if ($LASTEXITCODE -ne 0) { throw "Publishing $name failed. This incomplete release must not be installed." }
-    # Development settings contain workstation-specific URLs and must not ship.
-    Get-ChildItem -LiteralPath (Join-Path $release $name) -Filter 'appsettings*.json' -File | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
+    New-Item -ItemType Directory -Path $destination | Out-Null
+    foreach ($file in Get-ChildItem -LiteralPath $published -Recurse -File -Force) {
+        if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The published input contains a link.' }
+        if ($file.Name -like 'appsettings*.json') { continue }
+        if ($file.Name -match '(?i)\.(bak|bacpac|pfx|p12|pem|key|user|private\.json)$') { throw 'A private file was found in publish output.' }
+        $relative = [IO.Path]::GetRelativePath($published, $file.FullName)
+        $target = [IO.Path]::GetFullPath((Join-Path $destination $relative))
+        if (-not $target.StartsWith($destination + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'A published file escapes its destination.' }
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $target
+    }
     if ($name -in @('web','api')) {
         [IO.File]::WriteAllText((Join-Path $release "$name/appsettings.json"), '{"Logging":{"LogLevel":{"Default":"Information","Microsoft.AspNetCore":"Warning"}},"AllowedHosts":"localhost"}', [Text.UTF8Encoding]::new($false))
     }
@@ -19,6 +34,10 @@ foreach ($name in $projects.Keys) {
 $operations = Join-Path $release 'ops'
 New-Item -ItemType Directory -Path $operations | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'planner_server.py') -Destination $operations
+foreach ($helper in @('retained_preupgrade.py','retained_archive.py','retained_backup_finish.py','retained_backup_verify.py')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $helper) -Destination $operations
+}
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'rehearsal/run_copy_rehearsal.py') -Destination $operations
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'systemd') -Destination $operations -Recurse
 Copy-Item -LiteralPath (Join-Path $plannerRoot 'PlannerDb/Migrations') -Destination $operations -Recurse
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $release 'DEPLOYMENT.md')
@@ -29,16 +48,8 @@ foreach($image in @('habit-grid-phone.png','day-plan-phone.jpg','day-plan-deskto
     $sourceImage=Join-Path $plannerRoot ('docs/'+$image)
     if(Test-Path -LiteralPath $sourceImage -PathType Leaf){Copy-Item -LiteralPath $sourceImage -Destination $release}
 }
-# Changes to SQL or Identity definitions require an explicit reviewed migration.
-$schemaDirectories = @('Tables','Stored Procedures','Functions','Indexes','Security','Types')
-$schemaFiles = foreach ($directory in $schemaDirectories) { Get-ChildItem -LiteralPath (Join-Path $plannerRoot "PlannerDb/$directory") -Filter *.sql -File -Recurse }
-$schemaFiles += Get-ChildItem -LiteralPath (Join-Path $plannerRoot 'Planner.Identity') -Filter '*DbContext.cs' -File
-$schemaFiles += Get-Item -LiteralPath (Join-Path $plannerRoot 'Planner.Identity/PlannerUser.cs')
-$schemaText = ($schemaFiles | Sort-Object FullName | ForEach-Object {
-    $_.FullName.Substring($plannerRoot.Length).Replace('\','/') + ':' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-}) -join "`n"
-$sha = [System.Security.Cryptography.SHA256]::Create()
-try { $schemaHash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($schemaText)))).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
+# Use the same reviewed, normalized schema fingerprint as the demo release.
+$schemaHash = (& (Join-Path $PSScriptRoot 'Get-DemoSchemaFingerprint.ps1') -ProjectRoot $plannerRoot).Trim()
 $files = [ordered]@{}
 Get-ChildItem -LiteralPath $release -Recurse -File | Sort-Object FullName | ForEach-Object {
     $files[$_.FullName.Substring($release.Length + 1).Replace('\','/')] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

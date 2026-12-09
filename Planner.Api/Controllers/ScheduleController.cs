@@ -20,10 +20,10 @@ public sealed class ScheduleController(ScheduleService schedule, BankHolidayRefr
     /// Refreshes the holiday cache when due and returns the month with any refresh warning.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<ScheduleView>> Get(int? year, int? month, CancellationToken cancellationToken)
+    public async Task<ActionResult<ScheduleView>> Get(int? year, int? month, CancellationToken cancellationToken, bool includeEstimates = false)
     {
         var warning = await bankHolidays.RefreshAsync(false, cancellationToken);
-        var view = await schedule.GetAsync(year, month, cancellationToken);
+        var view = await schedule.GetAsync(year, month, cancellationToken, includeEstimates);
         return Ok(view with { BankHolidayWarning = warning ?? view.BankHolidayWarning });
     }
 

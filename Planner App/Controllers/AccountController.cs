@@ -4,6 +4,8 @@
 
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -57,6 +59,9 @@ public sealed class AccountController(Planner_App.Clients.AccountApiClient accou
     public async Task<IActionResult> Logout()
     {
         if(!await accounts.LogoutAsync(HttpContext.RequestAborted)) return StatusCode(401,"Sign in again before signing out.");
+        // The website validates and renews the same cookie independently of the API. Sign out on
+        // this host too, so its cookie middleware cannot reissue the session on the redirect.
+        await HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
         return RedirectToAction(nameof(Login));
     }
     /// <summary>

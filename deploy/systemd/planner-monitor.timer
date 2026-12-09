@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Planner free space and backup age hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=planner-monitor.service
+
+[Install]
+WantedBy=timers.target
