@@ -1,9 +1,8 @@
-"""Prepare and validate an approved encrypted-archive cleanup, without a live adapter.
+"""Prepare and validate an approved encrypted-archive cleanup.
 
-This module has no CLI, scheduler, filesystem deletion or cloud deletion implementation.
-A future production adapter must verify receipt hashes against remote bytes and perform
-targeted deletes; it must be reviewed and enabled separately. The planning and approval
-rules can be tested now with synthetic adapters and data.
+This module has no CLI or scheduler. The separate deletion adapter is not wired into a
+production runner; integration, independent review and explicit approval remain necessary.
+The planning and approval rules can be tested with synthetic adapters and data.
 """
 import datetime as dt
 import hashlib
@@ -50,7 +49,7 @@ def execute(prepared, inventory, approved_digest, adapter, *, now=None):
     """Recheck an exact plan then use a trusted adapter; never run without approval.
 
     Adapter methods verify_remote(name), verify_local(name) and delete(name, location)
-    must be fail-closed. The production adapter and its host access are not implemented.
+    must be fail-closed. Production runner integration and host access are not implemented.
     A failure can leave earlier approved deletions complete; callers must report that.
     """
     if not isinstance(prepared, dict) or not isinstance(approved_digest, str) or prepare(inventory) != prepared:

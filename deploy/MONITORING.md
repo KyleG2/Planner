@@ -54,5 +54,6 @@ protected or unverified entries are retained. Use UTC timestamps and independent
 was verified at each destination. It does not inspect databases, establish receipts, upload,
 delete backups or drop restored databases. Do not infer that a backup can be deleted merely because
 its name looks old. The exact cleanup scope and any automatic deletion require separate approval.
-`retention_executor.py` contains an approval and revalidation gate tested with fictional adapters;
-it has no production deletion adapter and is not scheduled.
+`retention_executor.py` contains an approval and revalidation gate. `retention_adapter.py` contains
+targeted deletion operations tested with fictional data. They are not installed or scheduled;
+integration, backup locking and explicit approval are required before use on actual backups.
