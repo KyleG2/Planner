@@ -4,10 +4,10 @@ A personal planning app by Kyle Gillespie, built with ASP.NET Core MVC, a separa
 and SQL Server. It brings daily plans, reusable routines, to-do lists, habit tracking and
 workout logs into one place.
 
-**Interactive demo:** prepared for local review. The planned address is **kylesplanner.co.uk**;
-the public demo has not been released. It will offer **Try demo** with a private, pre-populated
-temporary planner for each visitor, without registration. Changes last for that session and
-are discarded after ending, restarting or expiry.
+**[Try the interactive demo](https://demo.kylesplanner.co.uk/Demo)** — explore a pre-populated
+temporary planner without registration. Each visitor gets a separate session; changes are
+discarded when the session ends, restarts or expires. Use fictional information in the demo.
+The [normal sign-in page](https://kylesplanner.co.uk/Account/Login) links to the same demo.
 
 ## What you can do
 
@@ -76,13 +76,14 @@ and cleanup acceptance. It requires local SQL access and keeps its synthetic fix
 These tests are console assertion programs: **`dotnet test` alone does not execute them**.
 The GitHub Actions workflow runs application/browser checks and builds the SQL schema; it does
 not deploy or claim to have exercised SQL persistence. See the [verification record](docs/Repository-review-2026-12-02.md)
-for actual results and limitations, including the remaining SQL, Ubuntu and device acceptance.
+for the earlier results and limitations; the production upgrade and subsequent checks are
+recorded in [public operations](deploy/demo/PUBLIC-OPERATIONS-2026-12-08.md).
 
 ## Deployment
 
-The intended public demo runs beside the personal planner on the existing Ubuntu VPS, with
-separate services, users, SQL logins, database and protection keys. Only the demo website is
-published; the API and database remain private.
+The public demo runs beside the personal planner on an Ubuntu VPS, with separate services,
+users, SQL logins, databases and protection keys. The websites are public; the APIs and SQL
+Server remain private.
 
 - [Command-by-command demo deployment guide](deploy/demo/RUNBOOK.md)
 - [Normal login and the separate demo subdomain](deploy/demo/LOGIN-INTEGRATION.md)
@@ -91,14 +92,12 @@ published; the API and database remain private.
 - [Guided demo links](docs/Guided-demo-links.md)
 - [Repository review and publication checklist](docs/Repository-review-2026-12-02.md)
 
-Public release is pending review and explicit approval. The build workflow has no server
-credentials or automatic publication step. The server needs current .NET/ASP.NET Core 10
+The build workflow has no server credentials or automatic publication step. The server needs current .NET/ASP.NET Core 10
 security patches; demo services require at least 10.0.13 before starting.
 
-The prepared shared entry keeps the normal account login at `kylesplanner.co.uk`, with **Try
-demo** linking to `demo.kylesplanner.co.uk`. Normal and demo accounts retain separate databases,
-runtime identities and login keys. The existing October persistent deployment needs a reviewed
-data-preserving upgrade before this routing change; adding a demo link does not migrate it.
+The main domain provides normal account sign-in and links to the separate demo subdomain.
+Normal and demo accounts retain separate databases, runtime identities and login keys. The
+personal database upgrade and its recovery checks are documented in the operations notes.
 
 ## Development approach
 
