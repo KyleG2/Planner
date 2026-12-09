@@ -20,7 +20,7 @@ class RetentionTests(unittest.TestCase):
         result = {r['id']: r for r in module.plan('2026-12-09T04:00:00Z', rows)}
         self.assertEqual(result['latest']['remoteReasons'], ['daily', 'weekly', 'monthly'])
         self.assertTrue(result['latest']['keepLocal'])
-        self.assertFalse(result['same-day-older']['keepRemote'])
+        self.assertTrue(result['same-day-older']['keepRemote'] and result['same-day-older']['keepLocal'])
         self.assertFalse(result['seven-days-ago']['keepLocal'])
         self.assertIn('weekly', result['old-week']['remoteReasons'])
         self.assertEqual(result['old-month']['remoteReasons'], ['monthly'])

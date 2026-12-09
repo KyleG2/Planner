@@ -44,10 +44,10 @@ def plan(as_of, backups):
         seen.add(name)
         rows.append((created, name, item))
     rows.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    # Last 30 UTC calendar days; one newest verified archive per day. Weekly and
+    # Keep every verified archive from the last 30 UTC calendar days. Weekly and
     # monthly selections use ISO weeks/months and can overlap the daily selection.
     daily, weekly, monthly, local = set(), set(), set(), set()
-    day_seen, week_seen, month_seen = set(), set(), set()
+    week_seen, month_seen = set(), set()
     current_monday = now.date() - dt.timedelta(days=now.weekday())
     for created, name, item in rows:
         if not item['verified']:
@@ -58,13 +58,13 @@ def plan(as_of, backups):
         week_age = (current_monday - week).days // 7
         month = _month_number(day)
         month_age = _month_number(now.date()) - month
-        if age_days < 30 and day not in day_seen:
-            daily.add(name); day_seen.add(day)
+        if age_days < 30:
+            daily.add(name)
         if week_age < 8 and week not in week_seen:
             weekly.add(name); week_seen.add(week)
         if month_age < 12 and month not in month_seen:
             monthly.add(name); month_seen.add(month)
-        if age_days < 7 and day not in {date for date, _ in local}:
+        if age_days < 7:
             local.add((day, name))
     local_ids = {name for _, name in local}
     result = []

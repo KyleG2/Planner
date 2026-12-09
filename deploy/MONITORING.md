@@ -45,7 +45,8 @@ existing monitor: the `install` commands would replace files. Diagnose existing 
 
 `retention_plan.py` is a **dry-run only** planning tool. It takes a reviewed JSON inventory, with
 an `asOf` timestamp and backup entries carrying `id`, `createdAt`, `verified` and `protected`.
-It proposes seven daily local archives and 30 daily, eight weekly and 12 monthly remote archives;
+It proposes keeping all local archives for seven UTC calendar days, all remote archives for 30
+days, and then eight weekly and 12 monthly remote archives;
 protected or unverified entries are retained. Use UTC timestamps and independently establish what
 was verified at each destination. It does not inspect databases, establish receipts, upload,
 delete backups or drop restored databases. Do not infer that a backup can be deleted merely because
