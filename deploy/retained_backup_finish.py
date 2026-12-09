@@ -55,15 +55,18 @@ def finish_retained_backup(*, raw, output_dir, archive_name, recipient, config, 
     if not isinstance(remote_base, str) or not remote_base or any(ord(c) < 32 or ord(c) == 127 for c in remote_base):
         raise ValueError('The remote backup destination is invalid.')
     metadata = output_dir / 'metadata.json'
+    inventory_file = output_dir / 'inventory.json'
     archive = output_dir / archive_name
     receipt = output_dir / 'receipt.json'
-    if any(os.path.lexists(path) for path in (metadata, archive, receipt)):
+    if any(os.path.lexists(path) for path in (metadata, inventory_file, archive, receipt)):
         raise ValueError('A backup output already exists.')
     raw_hash = _hash(raw)
     _write_new(metadata, json.dumps({'schema': schema, 'databaseSha256': raw_hash,
                                      'inventory': inventory}, sort_keys=True))
+    _write_new(inventory_file, json.dumps(inventory, sort_keys=True))
     digest = archive_builder(archive, recipient, [(raw, 'database/PlannerDb.bak'),
-        (metadata, 'database/metadata.json'), (etc, 'etc/planner'), (state, 'var/lib/planner'),
+        (metadata, 'database/metadata.json'), (inventory_file, 'database/inventory.json'),
+        (etc, 'etc/planner'), (state, 'var/lib/planner'),
         (release, 'release')], age_command=age_command)
     if _hash(raw) != raw_hash:
         raise ValueError('The source database backup changed during archive creation.')

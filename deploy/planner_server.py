@@ -15,12 +15,17 @@ import re
 import secrets
 import shutil
 import ssl
+import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
 import urllib.request
+
+# Release directories are checksum-verified immutable inputs. Importing the
+# backup helpers must not create __pycache__ files inside a release.
+sys.dont_write_bytecode = True
 
 ETC = Path('/etc/planner')
 STATE = Path('/var/lib/planner')
@@ -52,6 +57,13 @@ def put(path, content, mode=0o600, owner='root', group='root'):
         stream.write(content)
     temporary.chmod(mode)
     shutil.chown(temporary, owner, group)
+    if os.path.lexists(path):
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError('An existing configuration or state file is unsafe.')
+        # Keep the previous inode before the atomic replacement. The hidden name
+        # remains in the same protected directory with the original permissions.
+        history = path.with_name('.' + path.name + '.retained-' + secrets.token_hex(16))
+        os.link(path, history, follow_symlinks=False)
     temporary.replace(path)
 
 
@@ -279,7 +291,8 @@ def stage(source, manifest):
 
 def switch_release(destination):
     temporary = INSTALL / 'next'
-    if temporary.exists() or temporary.is_symlink(): temporary.unlink()
+    if os.path.lexists(temporary):
+        raise RuntimeError('An existing pending release link needs inspection.')
     temporary.symlink_to(destination, target_is_directory=True)
     temporary.replace(INSTALL / 'current')
 
@@ -307,44 +320,51 @@ def health():
 
 
 def backup(release=None):
-    config = read_config()
-    if not config.get('backupRemote') or not (ETC / 'backup-recipient.txt').exists():
-        raise RuntimeError('Configure encrypted off-server backups first.')
-    name = 'planner-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(3)
-    raw = SQL_BACKUPS / (name + '.bak')
-    database('backup', str(raw), release=release)
-    # A real restore and CHECKDB, not just VERIFYONLY. Capture row counts from
-    # that snapshot so concurrent live saves cannot invalidate recovery checks.
-    snapshot_inventory = database('drill', str(raw), release=release, capture=True)
-    archive = BACKUPS / (name + '.tar.age')
-    with tempfile.TemporaryDirectory(prefix='planner-backup-', dir=BACKUPS) as temporary:
-        tar_path = Path(temporary) / 'recovery.tar.gz'
-        inventory = Path(temporary) / 'inventory.json'
-        inventory.write_text(snapshot_inventory)
-        with tarfile.open(tar_path, 'w:gz') as tar:
-            tar.add(raw, arcname='database/PlannerDb.bak')
-            tar.add(inventory, arcname='database/inventory.json')
-            tar.add(ETC, arcname='etc/planner')
-            tar.add(STATE, arcname='var/lib/planner')
-            current = release or (INSTALL / 'current').resolve()
-            tar.add(current, arcname='release')
-        run('age', '-R', ETC / 'backup-recipient.txt', '-o', archive, tar_path)
-    archive.chmod(0o600)
-    # Remove only this verified, encrypted staging backup, never arbitrary paths.
-    raw.unlink()
-    run('rclone', 'copyto', archive, config['backupRemote'].rstrip('/') + '/' + archive.name,
-        '--config', ETC / 'rclone.conf', '--immutable')
-    # Download-and-compare checks the remote copy without needing the private recovery key.
-    with tempfile.TemporaryDirectory(prefix='planner-verify-', dir=BACKUPS) as temporary:
-        copy = Path(temporary) / 'download.age'
-        run('rclone', 'copyto', config['backupRemote'].rstrip('/') + '/' + archive.name, copy, '--config', ETC / 'rclone.conf')
-        if file_hash(copy) != file_hash(archive): raise RuntimeError('Off-server backup checksum did not match.')
-    retained = sorted(BACKUPS.glob('planner-*.tar.age'), key=lambda p: p.stat().st_mtime, reverse=True)
-    for old in retained[14:]:
-        if old.is_file() and not old.is_symlink() and old.resolve().parent == BACKUPS.resolve(): old.unlink()
-    put(STATE / 'last-backup.json', json.dumps({'utc': dt.datetime.now(dt.timezone.utc).isoformat(), 'file': archive.name, 'sha256': file_hash(archive)}))
+    from retained_preupgrade import production_backup
+    result = production_backup(release or (INSTALL / 'current').resolve(), sys.modules[__name__],
+                               require_stopped=False)
+    record_retained_backup(result)
+    return Path(result['archive'])
+
+
+def record_retained_backup(result):
+    archive = Path(result['archive'])
+    put(STATE / 'last-backup.json', json.dumps({'utc': dt.datetime.now(dt.timezone.utc).isoformat(),
+        'file': archive.name, 'sha256': result['archiveSha256']}))
     print('Verified encrypted backup copied off the server: ' + archive.name)
-    return archive
+
+
+def retaining_preupgrade_backup(release):
+    # The new release carries the checked backup tools; this is called only with
+    # personal services stopped and the deployment lock held by main().
+    from retained_preupgrade import production_backup
+    result = production_backup(release, sys.modules[__name__])
+    record_retained_backup(result)
+    return result
+
+
+def preflight_retained_migration(destination, migration, previous, manifest):
+    # This is the explicitly rehearsed October-to-current migration. A different
+    # source, target or SQL needs its own review and backup-integrity checks.
+    from retained_preupgrade import LEGACY_SCHEMA, CURRENT_SCHEMA
+    if previous.get('schema') != LEGACY_SCHEMA or manifest.get('schema') != CURRENT_SCHEMA:
+        raise RuntimeError('This schema migration has not been reviewed for the retaining workflow.')
+    if (migration.is_symlink() or not migration.is_file() or
+            file_hash(migration) != 'ea686e18144ad41bc2709ee9d622b2642567ccdf2dd44c274e46b8f2d06657a7'):
+        raise RuntimeError('The reviewed migration file is missing or changed.')
+    if os.path.lexists(INSTALL / 'next'):
+        raise RuntimeError('An existing pending release link needs inspection.')
+    paths = [STATE / 'deployment.json', STATE / 'pending-migration.json', STATE / 'last-backup.json']
+    unit_dir = destination / 'ops/systemd'
+    if unit_dir.is_symlink() or not unit_dir.is_dir():
+        raise RuntimeError('The release service definitions are missing or unsafe.')
+    paths.extend(Path('/etc/systemd/system') / path.name for path in unit_dir.iterdir()
+                 if path.suffix in ('.service', '.timer'))
+    for path in paths:
+        if os.path.lexists(path.with_name(path.name + '.new')):
+            raise RuntimeError('An unfinished state or service update needs inspection.')
+        if os.path.lexists(path) and (path.is_symlink() or not path.is_file()):
+            raise RuntimeError('A state or service file is unsafe.')
 
 
 def deploy(source, initial_backup=None, inventory=None, migration=None, resume_import=False, resume_migrated=False):
@@ -383,9 +403,13 @@ def deploy(source, initial_backup=None, inventory=None, migration=None, resume_i
         changed = previous['schema'] != manifest['schema']
         if changed and migration is None and not resume_migrated: raise RuntimeError('Schema changed. Supply an explicitly reviewed migration with --migration. Nothing has been stopped or changed.')
         if not changed and migration is not None: raise RuntimeError('This release has no schema change; a migration was not expected.')
+        if migration: preflight_retained_migration(destination, migration, previous, manifest)
         run('systemctl', 'stop', 'planner-web', 'planner-api')
         try:
-            if not resume_migrated: backup()
+            if migration:
+                retaining_preupgrade_backup(destination)
+            elif not resume_migrated:
+                backup()
         except Exception:
             run('systemctl', 'start', 'planner-api', 'planner-web')
             raise
@@ -415,8 +439,13 @@ def deploy(source, initial_backup=None, inventory=None, migration=None, resume_i
         raise RuntimeError('Health checks failed. Services remain stopped; inspect logs. A migrated database is never automatically rolled back.') from None
     put(state_path, json.dumps({'release': manifest['release'], 'schema': manifest['schema'],
                                'previous': (previous.get('previous') if previous['release'] == manifest['release'] else previous['release']) if previous else None}))
-    if pending_path.exists(): pending_path.unlink()
-    backup(release=destination)
+    if pending_path.exists():
+        history = pending_path.with_name('completed-migration-' + secrets.token_hex(16) + '.json')
+        if os.path.lexists(history): raise RuntimeError('A migration history path already exists.')
+        pending_path.rename(history)
+    # A schema upgrade already made a fresh retained backup immediately before
+    # migration. Do not silently upload a second, different snapshot here.
+    if not migrated: backup(release=destination)
     run('systemctl', 'enable', '--now', 'planner-backup.timer', 'planner-certificates.timer')
     print('Installed ' + manifest['release'] + '. Complete the Tailscale Serve and phone checks in the guide.')
 
@@ -456,7 +485,11 @@ def main():
     if platform.system() != 'Linux' or os.geteuid() != 0: raise RuntimeError('Run with sudo on the Linux server.')
     # Serialize deployments, certificate restarts and backups. No overlapping jobs.
     import fcntl
-    with open('/run/lock/planner-deployment.lock', 'w') as lock:
+    lock_fd = os.open('/run/lock/planner-deployment.lock', os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(lock_fd, 'w') as lock:
+        lock_info = os.fstat(lock.fileno())
+        if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_uid != 0 or lock_info.st_mode & 0o022:
+            raise RuntimeError('The Planner deployment lock is unsafe.')
         fcntl.flock(lock, fcntl.LOCK_EX)
         os.umask(0o077)
         if args.action == 'bootstrap': bootstrap()

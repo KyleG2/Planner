@@ -22,7 +22,7 @@ public sealed class ScheduleService(IScheduleRepository repository, TimeProvider
     /// Builds a Monday-first six-week calendar with effective day types, explicit date choices and
     /// multi-day routine origins.
     /// </summary>
-    public async Task<ScheduleView> GetAsync(int? year, int? month, CancellationToken cancellationToken = default)
+    public async Task<ScheduleView> GetAsync(int? year, int? month, CancellationToken cancellationToken = default, bool includeEstimates = false)
     {
         var today = Today;
         var maxDate = ScheduleRules.MaxDate(today);
@@ -87,6 +87,7 @@ public sealed class ScheduleService(IScheduleRepository repository, TimeProvider
         if(plans is not null)days=days.Select(day=>day.Date>=today?day:captured.TryGetValue(day.Date,out var saved)&&saved.Calendar is not null
             ? day with {Routines=saved.Calendar.Routines,ExcludedRoutines=[],IsHoliday=saved.Calendar.IsHoliday,IsWorkday=saved.Calendar.IsWorkday,
                 BankHolidayName=saved.Calendar.BankHolidayName,ManualHoliday=saved.Calendar.DayOverride?.ManualHoliday??false,WorkdayOverride=saved.Calendar.DayOverride?.WorkdayOverride,CanEdit=false,HistoryStatus="Captured"}
+            : includeEstimates ? day with {CanEdit=false,HistoryStatus="Estimated"}
             : day with {Routines=[],ExcludedRoutines=[],IsHoliday=false,IsWorkday=false,BankHolidayName=null,CanEdit=false,HistoryStatus="Unavailable"}).ToList();
         return new ScheduleView(first, today, maxDate, data.Settings, days, data.Routines, warning);
     }

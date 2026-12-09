@@ -1,6 +1,8 @@
 """Exercise retained-backup composition with fictional files and local fake commands."""
 import importlib.util
+import json
 import sys
+import tarfile
 import unittest
 import uuid
 from pathlib import Path
@@ -58,9 +60,15 @@ class RetainedBackupFinish(unittest.TestCase):
         result = self.run_finish()
         self.assertTrue(Path(result['archive']).is_file())
         self.assertTrue((self.directories['output'] / 'metadata.json').is_file())
+        self.assertTrue((self.directories['output'] / 'inventory.json').is_file())
         self.assertTrue((self.directories['output'] / 'receipt.json').is_file())
         self.assertTrue((self.directories['remote'] / NAME).is_file())
         self.assertTrue(self.raw.is_file())
+        # The fake age command copies its input, allowing us to inspect the tar.
+        # A real recovery also needs the standalone inventory file.
+        with tarfile.open(result['archive'], 'r:gz') as recovered:
+            inventory = json.load(recovered.extractfile('database/inventory.json'))
+            self.assertEqual(inventory, {'Planning.Routines': 2})
         with self.assertRaises(ValueError):
             self.run_finish()
 

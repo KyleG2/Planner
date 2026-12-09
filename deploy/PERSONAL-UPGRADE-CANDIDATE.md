@@ -1,8 +1,24 @@
 # Personal Planner upgrade candidate
 
-This document records preparation and evidence. It does not authorize or perform a live upgrade.
-Do not run the candidate against the VPS until the remaining checks and a reviewed, non-deleting
-deployment procedure are complete.
+This document records preparation and evidence. The review and rehearsal sections below describe
+the work leading up to the live upgrade; they are retained as historical context.
+
+## 8 December upgrade result
+
+The personal release was upgraded to `planner-personal-retained-20261208-review3` after a fresh
+copy-only backup was restored to a restricted database, checked, encrypted and verified in the
+authorized OneDrive backup folder. The SQL migration, application health checks and real website
+and API runtime-permission checks passed. The owner confirmed that their personal planner and
+routines load. The protected main login and separate demo hosts were then integrated; the owner
+confirmed that the main login, demo link and personal sign-in work. The review gates were later
+removed after resource safeguards and anonymous public demo checks passed. Previous releases,
+backup artifacts and proxy/configuration rollback records were retained.
+
+The active backup timer now calls the retaining workflow in the new release. The first scheduled
+run failed; the corrected workflow and successful fresh backup are recorded in the public operations
+note. Each run retains a SQL backup and a
+restricted restore as well as an encrypted archive, so free space must be monitored and a future
+retention policy agreed before storage pressure develops.
 
 ## Versions and scope
 
@@ -69,13 +85,19 @@ back successfully without checking.
    Rerun the copy rehearsal if the schema or candidate changes.
 2. Complete representative app and SQL checks with the production-equivalent limited permissions;
    the metadata audit and elevated-copy browser check are not substitutes for that acceptance.
-3. Prepare and test a deployment and backup procedure that retains all existing files and backups.
-   The current `deploy/planner_server.py` backup and deploy paths remove temporary files, old backup
-   files and other artifacts, so they must not be used while retention is requested.
-   `deploy/retained_archive.py` is an unintegrated building block that streams a tar archive through
-   `age`, refuses to overwrite an output and retains partial output on failure. An age encrypt/decrypt
-   round trip passed on the VPS using fictional data. It does not create, restore, upload or verify a
-   real database backup and is not a complete backup procedure.
+3. The candidate release now includes a retaining **pre-upgrade** backup workflow. For the reviewed
+   October release/schema, the deployment path stops the personal services, creates a new SQL backup
+   and restricted restore, checks `CHECKDB` and the original owner policy, inventories the restore,
+   streams the database and recovery files through `age`, uploads to the configured remote and checks
+   the remote bytes and local receipt before running the migration. A failure attempts to restart the
+   old services before any migration. The raw backup, restricted restore, encrypted archive and receipt are retained.
+   The sequencing and failures have synthetic tests; the complete new orchestration has not yet been
+   executed end-to-end on the VPS with a fresh live backup. It cannot reuse the snapshot in step 4.
+
+   The upgraded release now routes scheduled backups through the retaining workflow. A real
+   pre-upgrade backup and restore passed during the live upgrade; the upgraded-schema scheduled
+   path passed synthetic checks. Its first timed run failed; see the public operations note for
+   the subsequent fix and successful fresh backup.
 4. The 8 December 15:09 UTC snapshot was restored to a new restricted server database and passed
    `CHECKDB` and owner-policy checks. Its encrypted archive was uploaded to the configured OneDrive
    backup folder with owner approval, and its off-server bytes matched the retained local archive.
@@ -94,5 +116,4 @@ back successfully without checking.
    for any destructive replacement or deletion. Reverting application files alone is not a safe
    database rollback after a schema change.
 
-No SQL candidate, migration, personal release switch, public routing change or recovery restore has
-been applied to the live personal planner as part of this preparation.
+The public launch is described in `deploy/demo/PUBLIC-OPERATIONS-2026-12-08.md`.

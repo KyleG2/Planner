@@ -14,7 +14,7 @@ const template=()=>({title:'Morning',type:'Regular',start:null,entry:null,savedE
 let active=template(),rows=new Map(),counter=1,failPublish=false,uncertainPublish=false,failSave=false,workoutSaves=0;
 let settingsSaved=false,settingsFailure=false,renameFailure=false,todoTitle="Phone dentist",listDate=null;
 let referenceFailure=false,scheduleFailure=false;
-let tourFixture=false, tourCheckFailure=false, tourHabitFailure=false, hintFixture=false;
+let tourFixture=false, tourCheckFailure=false, tourHabitFailure=false, hintFixture=false, estimateFixture=false, lastEstimateQuery=null;
 const referenceOptions=[{id:4,name:'Morning stretch',typeCode:'Regular'},{id:5,name:'Morning walk',typeCode:'Regular'}];
 const workoutHtml=fs.readFileSync(path.join(dir,'workout.html'),'utf8');
 let workout=JSON.parse(workoutHtml.match(/id="workout-bootstrap">([\s\S]*?)<\/script>/)[1]);
@@ -38,7 +38,7 @@ const habitPage={today:'2026-11-24',editableFrom:'2026-11-19',canEditLayout:true
  {id:'recorded',title:'Protein',kind:'number',match:'all',dependencies:[],versions:[]},
  {id:'automatic',title:'Target',kind:'success',match:'all',dependencies:[{kind:'number',habitId:'number',comparison:'over',threshold:'20'}],versions:[{from:'2026-11-01',title:'Target',kind:'success',match:'all',dependencies:[{kind:'workout',workoutKind:'any'}]},{from:'2026-11-24',title:'Target',kind:'success',match:'all',dependencies:[{kind:'number',habitId:'number',comparison:'over',threshold:'20'}]}]}
  ],records:[{habitId:'number',date:'2026-11-23',value:'8',version:version(1)},{habitId:'retired',date:'2026-11-19',value:'22:00',version:version(1)},{habitId:'recorded',date:'2026-11-23',value:'95',version:version(1)}]}};
-function page(name,boot){if(hintFixture && ['calendar','day-plan','habits'].includes(name))name='demo-'+name;let html=fs.readFileSync(path.join(dir,name+'.html'),'utf8');if(boot)html=html.replace(/(id="structural-bootstrap">)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(boot)+'$2');if(tourFixture)html=html.replace('data-planner-demo="false"','data-planner-demo="true"').replace(/(<script src="\/js\/site\.js[^\"]*"><\/script>)/,'$1<script src="/js/demo-tour.js"></script>');return html;}
+function page(name,boot){if(hintFixture && ['calendar','day-plan','habits'].includes(name))name='demo-'+name;let html=fs.readFileSync(path.join(dir,name+'.html'),'utf8');if(estimateFixture&&name==='calendar')html=html.replace('"historyStatus":"Live"','"historyStatus":"Unavailable"');if(boot)html=html.replace(/(id="structural-bootstrap">)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(boot)+'$2');if(tourFixture)html=html.replace('data-planner-demo="false"','data-planner-demo="true"').replace(/(<script src="\/js\/site\.js[^\"]*"><\/script>)/,'$1<script src="/js/demo-tour.js"></script>');return html;}
 async function serve(event){
  const url=new URL(event.request.url),p=url.pathname,body=event.request.postData?JSON.parse(event.request.postData):null;
  if(url.origin!==base)return cdp('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'});
@@ -59,7 +59,15 @@ async function serve(event){
   if(settingsFailure)return send(event,400,{detail:'Rejected test setting'});
   settingsSaved=body.bankHolidaysAreDaysOff;return send(event,200,{saved:true});
  }
- if(p==='/Schedule/Data')return send(event,200,{...context,month:'2026-11-01',days:[],managedRoutines:[],settings:{bankHolidayRegion:'scotland',bankHolidaysAreDaysOff:settingsSaved,version:version(1)}});
+ if(p==='/Schedule/Data'){
+  if(estimateFixture){
+   lastEstimateQuery=url.searchParams.get('includeEstimates');
+   const data=JSON.parse(page('calendar').match(/id="schedule-data">([\s\S]*?)<\/script>/)[1]);
+   data.days[0].historyStatus=lastEstimateQuery==='true'?'Estimated':'Unavailable';data.days[0].canEdit=false;
+   return send(event,200,data);
+  }
+  return send(event,200,{...context,month:'2026-11-01',days:[],managedRoutines:[],settings:{bankHolidayRegion:'scotland',bankHolidaysAreDaysOff:settingsSaved,version:version(1)}});
+ }
  if(p==='/Plans/Rename'){
   if(renameFailure)return send(event,409,{detail:'Resume or discard the open editing draft.'});
   todoTitle=body.title;return send(event,200,{saved:true});
@@ -586,6 +594,16 @@ async function run(){
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'The compact calendar fits a phone');
  check(await js('document.querySelectorAll(".calendar-day .compact-count")[2].textContent'),'6 plans','Phone counts retain plans hidden by the desktop preview');
+ estimateFixture=true;
+ await visit('/Schedule','document.querySelector("#history-estimates") && !document.querySelector("#history-estimate-controls").hidden');
+ check(await js('document.querySelector("#history-estimates").checked'),false,'Past estimates are opt-in');
+ await click('#history-estimates');await until('!document.querySelector("#history-estimate-warning").hidden');
+ check(lastEstimateQuery,'true','Explicit estimate request reaches the server');
+ check(await js('document.querySelector("#calendar-grid .calendar-day").getAttribute("aria-label").includes("Estimated from current settings")'),true,'Estimated date is labelled for assistive technology');
+ check(await js('document.querySelector("#history-estimate-warning").textContent.includes("may differ")'),true,'Estimate warning explains the limitation');
+ await click('#history-estimates');await until('document.querySelector("#history-estimate-warning").hidden');
+ check(lastEstimateQuery,'false','Estimates can be hidden again');
+ estimateFixture=false;
  const expectedHints={'demo-calendar':'Ideas for the schedule','demo-schedule-day':'Ideas for this day','demo-day-plan':'Ideas for your day','demo-routine-search':'Ideas for routines','demo-routine-detail':'Ideas for this routine','demo-todo-search':'Ideas for to-dos','demo-todo-detail':'Ideas for this to-do','demo-habits':'Ideas for habits','demo-workout':'Ideas for this workout'};
  for(const [name,summary] of Object.entries(expectedHints)){
   const fixture=page(name);check(fixture.includes(summary),true,'Demo page shows its contextual suggestion: '+name);

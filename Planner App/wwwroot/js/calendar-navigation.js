@@ -22,7 +22,7 @@ window.PlannerCalendarNavigation = (() => {
         return [date, count + (count === 1 ? " plan" : " plans"),
             day.isHoliday ? "Holiday" : day.isWorkday ? "Workday" : "",
             day.bankHolidayName ? "Bank holiday: " + day.bankHolidayName : "",
-            day.historyStatus === "Unavailable" ? "History unavailable" : ""].filter(Boolean).join(", ");
+            day.historyStatus === "Unavailable" ? "History unavailable" : day.historyStatus === "Estimated" ? "Estimated from current settings" : ""].filter(Boolean).join(", ");
     }
     // Both calendar passes share one limit: routines and other entries occupy the same three
     // slots. Rebuild the preview after entries load instead of appending a second allowance.

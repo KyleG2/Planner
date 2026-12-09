@@ -1,6 +1,8 @@
 """Portable release/safety checks. No services, network, sudo or database needed."""
 import importlib.util
 import json
+import sys
+import types
 from pathlib import Path
 import tempfile
 import unittest
@@ -129,6 +131,62 @@ class ReleaseSafety(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'storage unavailable'): server.deploy(self.root)
             runner.assert_any_call('systemctl', 'start', 'planner-api', 'planner-web')
             switch.assert_not_called()
+
+    def test_migration_waits_for_fresh_retained_backup(self):
+        state = self.deployment_state()
+        (state / 'deployment.json').write_text(json.dumps({'release': 'planner-old', 'schema': 'b'*64}))
+        migration = self.root / 'reviewed.sql'; migration.write_text('-- fictional')
+        events = []
+        def command(*args, **kwargs):
+            if args[:2] == ('systemctl', 'stop'): events.append('stop')
+        def sql(action, *args, **kwargs):
+            if action == 'migrate': events.append('migration')
+        with patch.object(server, 'STATE', state), patch.object(server, 'stage', return_value=self.root), \
+             patch.object(server, 'verify_release', return_value=self.manifest), \
+             patch.object(server, 'read_config', return_value={'hostname': 'planner.example.ts.net', 'backupRemote': 'personal:backup'}), \
+             patch.object(server, 'run', side_effect=command), patch.object(server, 'database', side_effect=sql), \
+             patch.object(server, 'preflight_retained_migration'), \
+             patch.object(server, 'retaining_preupgrade_backup', side_effect=lambda _: events.append('fresh-retained-backup')), \
+             patch.object(server.shutil, 'chown'), \
+             patch.object(server.os, 'link', side_effect=lambda src, dst, **kwargs: server.shutil.copyfile(src, dst)), \
+             patch.object(server, 'units'), patch.object(server, 'backup') as ordinary_backup, patch.object(server, 'switch_release'), \
+             patch.object(server, 'health'):
+            server.deploy(self.root, migration=migration)
+        self.assertEqual(events[:3], ['stop', 'fresh-retained-backup', 'migration'])
+        ordinary_backup.assert_not_called()
+
+    def test_unreviewed_migration_file_fails_preflight(self):
+        migration = self.root / 'reviewed.sql'; migration.write_text('-- altered')
+        schemas = types.SimpleNamespace(LEGACY_SCHEMA='b'*64, CURRENT_SCHEMA='a'*64)
+        with patch.dict(sys.modules, {'retained_preupgrade': schemas}):
+            with self.assertRaisesRegex(RuntimeError, 'reviewed migration'):
+                server.preflight_retained_migration(self.root, migration, {'schema': 'b'*64}, {'schema': 'a'*64})
+
+    def test_put_preserves_previous_state_before_replacement(self):
+        target = self.root / 'deployment.json'; target.write_text('old state')
+        with patch.object(server.shutil, 'chown'), \
+             patch.object(server.os, 'link', side_effect=lambda src, dst, **kwargs: server.shutil.copyfile(src, dst)):
+            server.put(target, 'new state')
+        saved = list(self.root.glob('.deployment.json.retained-*'))
+        self.assertEqual(target.read_text(), 'new state')
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0].read_text(), 'old state')
+
+    def test_failed_retained_backup_stops_migration_and_restarts_old_services(self):
+        state = self.deployment_state()
+        (state / 'deployment.json').write_text(json.dumps({'release': 'planner-old', 'schema': 'b'*64}))
+        migration = self.root / 'reviewed.sql'; migration.write_text('-- fictional')
+        with patch.object(server, 'STATE', state), patch.object(server, 'stage', return_value=self.root), \
+             patch.object(server, 'verify_release', return_value=self.manifest), \
+             patch.object(server, 'read_config', return_value={'hostname': 'planner.example.ts.net', 'backupRemote': 'personal:backup'}), \
+             patch.object(server, 'run') as runner, patch.object(server, 'database') as database, \
+             patch.object(server, 'preflight_retained_migration'), \
+             patch.object(server, 'switch_release') as switch, \
+             patch.object(server, 'retaining_preupgrade_backup', side_effect=RuntimeError('backup failed')):
+            with self.assertRaisesRegex(RuntimeError, 'backup failed'): server.deploy(self.root, migration=migration)
+            runner.assert_any_call('systemctl', 'start', 'planner-api', 'planner-web')
+            database.assert_not_called(); switch.assert_not_called()
+            self.assertFalse((state / 'pending-migration.json').exists())
 
     def test_application_health_failure_rolls_back(self):
         state = self.deployment_state()

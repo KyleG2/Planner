@@ -13,13 +13,18 @@ using Planner_App.Clients.Routines;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddPrivateConfiguration();
 builder.Services.AddPlannerProxy(builder.Configuration);
+var isDemo = builder.Configuration.GetValue<bool>("PlannerDemo:Enabled");
+if (isDemo)
+    builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = DemoTrafficLimits.MaximumRequestBodyBytes);
 
 // Apply antiforgery validation to browser mutations and use shared account authentication.
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddPlannerIdentity(builder.Configuration, builder.Environment);
 builder.Services.AddTransient<PlannerAuthenticationHandler>();
 // Limit login attempts per remote IP in addition to Identity's per-account lockout.
-builder.Services.AddRateLimiter(options => { options.RejectionStatusCode = StatusCodes.Status429TooManyRequests; options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+builder.Services.AddRateLimiter(options => { options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    if (isDemo) options.GlobalLimiter = DemoTrafficLimits.Create();
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
     context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
     { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })); });
 builder.Services.AddRateLimiter(options => options.AddPolicy("demo-start", context => RateLimitPartition.GetFixedWindowLimiter(

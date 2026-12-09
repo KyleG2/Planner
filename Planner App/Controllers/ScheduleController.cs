@@ -41,10 +41,10 @@ public sealed class ScheduleController(ScheduleApiClient client, ILogger<Schedul
     /// Loads a month snapshot for the calendar browser module.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Data(int? year, int? month, CancellationToken cancellationToken)
+    public async Task<IActionResult> Data(int? year, int? month, CancellationToken cancellationToken, bool includeEstimates = false)
     {
         if (!ModelState.IsValid) return BadRequest(new { detail = "Choose a valid month and year." });
-        try { return Json(await client.GetAsync(year, month, cancellationToken)); }
+        try { return Json(await client.GetAsync(year, month, cancellationToken, includeEstimates)); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return Failure(ex); }
     }
     /// <summary>

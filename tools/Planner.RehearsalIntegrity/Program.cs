@@ -1,11 +1,12 @@
 // Check only a retained, restricted pre-upgrade baseline restored to a separate database.
 // The audit never prints user data, restores a database, or alters access settings.
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
 try
 {
-    if (args.Length != 1 || !Regex.IsMatch(args[0], @"^Planner_Rehearsal_20[0-9]{6}_[0-9]{6}_(BaselineTest|CopyTest)$", RegexOptions.CultureInvariant))
+    if ((args.Length != 1 && (args.Length != 2 || args[1] is not ("--inventory" or "--current-inventory"))) || !Regex.IsMatch(args[0], @"^Planner_Rehearsal_20[0-9]{6}_[0-9]{6}_(BaselineTest|CopyTest)$", RegexOptions.CultureInvariant))
         throw new SafeError("Supply a restricted rehearsal baseline or fresh copy database.");
     var raw = Environment.GetEnvironmentVariable("PLANNER_ADMIN_CONNECTION") ?? throw new SafeError("The private SQL administrator connection is not configured.");
     var settings = new SqlConnectionStringBuilder(raw) { InitialCatalog = "master", Pooling = false };
@@ -34,7 +35,15 @@ try
         await check.ExecuteNonQueryAsync();
     }
     await connection.ChangeDatabaseAsync(args[0]);
-    using (var metadata = connection.CreateCommand())
+    if (args.Length == 2 && args[1] == "--current-inventory")
+    {
+        await Planner.Deployment.SchemaSecurity.CheckAsync(connection);
+        using var metadata = connection.CreateCommand();
+        metadata.CommandText = "SELECT CASE WHEN OBJECT_ID(N'Identity.AspNetUsers',N'U') IS NULL OR OBJECT_ID(N'Planning.Routines',N'U') IS NULL OR COL_LENGTH(N'Planning.Routines',N'ScheduleOptions') IS NULL THEN 0 ELSE 1 END";
+        if (Convert.ToInt32(await metadata.ExecuteScalarAsync()) != 1)
+            throw new SafeError("The upgraded schema needs review.");
+    }
+    else using (var metadata = connection.CreateCommand())
     {
         metadata.CommandText = """
             SELECT
@@ -51,8 +60,21 @@ try
             reader.GetInt32(2) != 25 || reader.GetInt32(3) != 1 || reader.GetInt32(4) != 1 || reader.GetInt32(5) != 0)
             throw new SafeError("The baseline schema or original owner policy needs review.");
     }
-    Console.WriteLine("The restricted pre-upgrade baseline passed CHECKDB and original owner-policy metadata checks.");
-    Console.WriteLine("No database, account, service or release was changed.");
+    if (args.Length == 2)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT s.name + '.' + t.name, SUM(p.rows) FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id JOIN sys.partitions p ON p.object_id=t.object_id AND p.index_id IN (0,1) WHERE s.name IN ('Planning','Identity') GROUP BY s.name,t.name ORDER BY s.name,t.name";
+        using var reader = await command.ExecuteReaderAsync();
+        var counts = new SortedDictionary<string, long>();
+        while (await reader.ReadAsync()) counts[reader.GetString(0)] = reader.GetInt64(1);
+        if (counts.Count == 0) throw new SafeError("The restored database inventory is empty.");
+        Console.WriteLine(JsonSerializer.Serialize(counts));
+    }
+    else
+    {
+        Console.WriteLine("The restricted pre-upgrade baseline passed CHECKDB and original owner-policy metadata checks.");
+        Console.WriteLine("No database, account, service or release was changed.");
+    }
 }
 catch (Exception error)
 {

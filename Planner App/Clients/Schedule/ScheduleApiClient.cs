@@ -15,9 +15,9 @@ public sealed class ScheduleApiClient(HttpClient client)
     /// <summary>
     /// Fetches a month snapshot, allowing the API to choose the current year or month when omitted.
     /// </summary>
-    public async Task<ScheduleViewModel> GetAsync(int? year, int? month, CancellationToken cancellationToken)
+    public async Task<ScheduleViewModel> GetAsync(int? year, int? month, CancellationToken cancellationToken, bool includeEstimates = false)
     {
-        var query = $"api/schedule?year={year}&month={month}";
+        var query = $"api/schedule?year={year}&month={month}&includeEstimates={includeEstimates.ToString().ToLowerInvariant()}";
         using var response = await client.GetAsync(query, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<ScheduleViewModel>(cancellationToken)

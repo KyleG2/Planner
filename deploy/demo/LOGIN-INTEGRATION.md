@@ -1,5 +1,11 @@
 # Normal accounts and a separate temporary demo
 
+On 8 December 2026 the reviewed personal upgrade and two-host integration were applied, then the
+review gates were removed after resource, recovery and public acceptance checks. The original
+configurations were retained. The owner confirmed personal sign-in, the main-domain login and the
+demo link during protected review. The staging steps below are historical and must not be repeated
+over the active configuration. See [public operations](PUBLIC-OPERATIONS-2026-12-08.md).
+
 The agreed entry is `https://kylesplanner.co.uk/Account/Login`. Its normal sign-in form remains
 available, with **Try demo** linking to `https://demo.kylesplanner.co.uk/Demo`. The demo landing
 offers a link back to normal sign-in. No registration is added.

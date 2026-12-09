@@ -37,6 +37,10 @@ choices; schedule-entries.js adds to-dos, recurring tasks and appointments.
     <div id="schedule-error" class="alert alert-danger" role="alert" hidden></div>
     <div id="schedule-notice" class="alert alert-success" role="status" hidden></div>
     <div id="holiday-warning" class="alert alert-warning" role="status" hidden></div>
+    <div id="history-estimate-controls" class="mb-3" hidden>
+        <label><input type="checkbox" id="history-estimates" /> Show estimates for missing history</label>
+        <p id="history-estimate-warning" class="small text-muted mb-0" hidden>Estimated routines and day types use your current settings and available date overrides. They may differ from what was planned then; other plans and completed actions are not reconstructed. Estimates are shown on this calendar only. Recorded days remain unchanged.</p>
+    </div>
     <div class="schedule-toolbar">
         <div class="d-flex gap-2 flex-wrap">
             <div id="schedule-month-actions" class="d-flex gap-2 flex-wrap">
