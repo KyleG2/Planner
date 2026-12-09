@@ -26,9 +26,11 @@ evidence, failed-run artifacts, raw SQL backups, restricted restored databases o
 The old archives must not be marked verified solely because their filenames exist in OneDrive.
 
 `retention_inventory.py` prepares a read-only receipt and filename inventory, and
-`retention_plan.py` calculates a dry run. Neither deletes anything. The inventory records past
-verification; it does not re-read remote bytes. A reviewed, fail-closed executor, independent
-verification, deployment tests and an exact candidate list
-are still required before any automatic cleanup can be enabled. In particular, retention of raw
+`retention_plan.py` calculates a dry run. `retention_executor.py` prepares exact actions and an
+approval digest, checks two remote safety anchors and tests a fail-closed policy gate using a
+synthetic adapter. None of these modules implements live deletion or enables a timer. The
+inventory records past verification; it does not re-read remote bytes. A reviewed production
+adapter, independent verification, deployment tests and an exact candidate list are still
+required before any automatic cleanup can be enabled. In particular, retention of raw
 SQL backups and restored databases still needs a separate policy; those copies consume disk even
 if old encrypted archives are eventually pruned. The hourly disk alert is the current safeguard.
