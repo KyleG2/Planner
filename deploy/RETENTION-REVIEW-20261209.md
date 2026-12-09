@@ -30,8 +30,9 @@ The old archives must not be marked verified solely because their filenames exis
 approval digest, checks two remote safety anchors and tests a fail-closed policy gate using a
 synthetic adapter. `retention_adapter.py` adds targeted, reverified archive deletion operations;
 it is tested only with synthetic files and is not installed or scheduled. The inventory records
-past verification; it does not re-read remote bytes. An integrated runner with backup locking,
-independent production review, deployment tests and an exact candidate list are still
+past verification; it does not re-read remote bytes. A prepared, unscheduled runner holds the
+backup lock and requires an exact approval digest. Independent production review, a safe
+production-equivalent rehearsal and an exact candidate list are still
 required before any automatic cleanup can be enabled. In particular, retention of raw
 SQL backups and restored databases still needs a separate policy; those copies consume disk even
 if old encrypted archives are eventually pruned. The hourly disk alert is the current safeguard.

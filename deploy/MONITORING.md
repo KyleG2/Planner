@@ -55,5 +55,8 @@ was verified at each destination. It does not inspect databases, establish recei
 delete backups or drop restored databases. Do not infer that a backup can be deleted merely because
 its name looks old. The exact cleanup scope and any automatic deletion require separate approval.
 `retention_executor.py` contains an approval and revalidation gate. `retention_adapter.py` contains
-targeted deletion operations tested with fictional data. They are not installed or scheduled;
-integration, backup locking and explicit approval are required before use on actual backups.
+targeted deletion operations, and `retention_runner.py` prepares a private, exact review plan and
+requires its approved digest before applying it. They are tested with fictional data and are not
+installed or scheduled. An independent review, a production-equivalent rehearsal and explicit
+approval are required before use on actual backups. The runner serializes against Planner backups;
+external OneDrive changes do not take that lock, so remote race handling also needs review.
