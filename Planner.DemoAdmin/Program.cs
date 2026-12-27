@@ -20,9 +20,9 @@ catch (Exception error)
 static async Task Run(string[] args)
 {
     if(args.Length!=1||args[0] is "help" or "--help")
-    { Console.WriteLine("Planner.DemoAdmin create | init-identity | provision | check | runtime-check\nSet PLANNER_DATABASE explicitly to *_Demo or *_DemoTest and PLANNER_ADMIN_CONNECTION. Provision/runtime-check also need PLANNER_DEMO_WEB_PASSWORD and PLANNER_DEMO_API_PASSWORD.");return; }
+    { Console.WriteLine("Planner.DemoAdmin create | init-identity | provision | check | runtime-check | migrate-plans\nSet PLANNER_DATABASE explicitly to *_Demo or *_DemoTest and PLANNER_ADMIN_CONNECTION. Provision/runtime-check also need PLANNER_DEMO_WEB_PASSWORD and PLANNER_DEMO_API_PASSWORD.");return; }
     var action=args[0];
-    if(action is not ("create" or "init-identity" or "provision" or "check" or "runtime-check"))throw new InvalidOperationException("Unknown demo action.");
+    if(action is not ("create" or "init-identity" or "provision" or "check" or "runtime-check" or "migrate-plans"))throw new InvalidOperationException("Unknown demo action.");
     var database=Environment.GetEnvironmentVariable("PLANNER_DATABASE")??"";
     if(!Regex.IsMatch(database,"^[A-Za-z][A-Za-z0-9_]{0,53}_Demo(?:Test)?$")||!DemoOptions.IsDemoDatabase(database))
         throw new InvalidOperationException("Choose an explicit dedicated database ending in _Demo or _DemoTest.");
@@ -59,6 +59,21 @@ static async Task Run(string[] args)
         else
         {
             await CheckSchema(connection);
+            if(action=="migrate-plans")
+            {
+                var file=Path.Combine(AppContext.BaseDirectory,"..","ops","plan-management.sql");
+                var bytes=await File.ReadAllBytesAsync(file);
+                if(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes))!="70a386fe6c777731611b862fa8b7bbea9a1102ea7d32f597feb00e4b67e2a2f6")
+                    throw new InvalidOperationException("Unexpected plan migration.");
+                await using var tx=(SqlTransaction)await connection.BeginTransactionAsync();
+                foreach(var batch in Regex.Split(System.Text.Encoding.UTF8.GetString(bytes),@"^\s*GO\s*$",RegexOptions.Multiline))
+                {
+                    if(string.IsNullOrWhiteSpace(batch))continue;
+                    using var cmd=new SqlCommand(batch,connection,tx){CommandTimeout=300};
+                    await cmd.ExecuteNonQueryAsync();
+                }
+                await tx.CommitAsync();
+            }
             if(action=="provision")await Provision(connection);
             if(action=="runtime-check")await RuntimeCheck(admin,database);
         }

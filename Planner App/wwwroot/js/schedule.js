@@ -207,6 +207,7 @@
         $("#schedule-month-navigation").hidden = dayView;
         $("#schedule-day-navigation").hidden = !dayView;
         $("#schedule-month-actions").hidden = dayView;
+        $("#day-classification-tools").hidden = !dayView;
         $("#schedule-settings").hidden = dayView;
         $("#manage-plans-control").hidden = !!draft;
         $("#manage-plans-scope").textContent = dayView ? `This day — ${formatted(activeDate, { day:"numeric", month:"long", year:"numeric" })}` : "All dates";
@@ -285,8 +286,9 @@
             ? "This removes only this date's workday override. This day will remain a holiday, because holidays take priority."
             : "This removes only this date's workday override. Your saved normal working week makes this a " +
                 (normalWorkday ? "workday." : "non-workday.");
-        $("#day-view").innerHTML = `${day.bankHolidayName ? `<p class="mt-3">${escape(day.bankHolidayName)}</p>` : ""}
-            ${day.canEdit ? `<div class="day-classification"><span>For this date:</span><button class="btn btn-sm btn-outline-secondary" id="toggle-day-holiday">${day.manualHoliday ? "Remove manual holiday" : "Mark as holiday"}</button><button class="btn btn-sm btn-outline-secondary" id="toggle-day-work" ${day.isHoliday ? "disabled" : ""}>${day.isWorkday ? "Set as non-workday" : "Set as workday"}</button>${day.workdayOverride != null ? '<button class="btn btn-sm btn-link" id="reset-day-work" aria-describedby="reset-day-work-help">Use my normal working week for this day</button>' : ""}</div>${day.workdayOverride != null ? `<p id="reset-day-work-help" class="small text-muted">${escape(resetExplanation)} Your normal working week is unchanged.</p>` : ""}` : ""}
+        $("#day-classification-tools").innerHTML = `${day.bankHolidayName ? `<p class="mt-3">${escape(day.bankHolidayName)}</p>` : ""}
+            ${day.canEdit ? `<div class="day-classification"><span>For this date:</span><button class="btn btn-sm btn-outline-secondary" id="toggle-day-holiday">${day.manualHoliday ? "Remove manual holiday" : "Mark as holiday"}</button><button class="btn btn-sm btn-outline-secondary" id="toggle-day-work" ${day.isHoliday ? "disabled" : ""}>${day.isWorkday ? "Set as non-workday" : "Set as workday"}</button>${day.workdayOverride != null ? '<button class="btn btn-sm btn-link" id="reset-day-work" aria-describedby="reset-day-work-help">Use my normal working week for this day</button>' : ""}</div>${day.workdayOverride != null ? `<p id="reset-day-work-help" class="small text-muted">${escape(resetExplanation)} Your normal working week is unchanged.</p>` : ""}` : ""}`;
+        $("#day-view").innerHTML = `
             ${day.routines.length ? `<section class="day-entry-section"><h2 class="h4 mb-3">Routines</h2><div class="day-routine-list">${day.routines.map(r => `<div class="day-routine-entry">${routineCard(r)}</div>`).join("")}</div></section>` : ""}
             <p id="day-empty-state" class="schedule-empty" hidden>Nothing planned for this day. Use Manage plans to ${day.canEdit ? "add plans or restore hidden items" : "review its hidden items"}.</p>
             <p id="day-entry-loading" class="small text-muted" role="status">Loading other plans…</p>`;
@@ -336,9 +338,42 @@
     function manageDialog() {
         const day = activeDate ? state.days.find(d => d.date === activeDate) : null;
         const routines = day ? day.routines : state.managedRoutines;
-        showDialog(day ? "Manage routines for this day" : "Manage scheduled routines", `${!day || day.canEdit ? '<button class="btn btn-primary mb-3" type="button" id="add-scheduled-routine">+ Add routine</button>' : ""}<p class="text-muted">${day ? "Removing a routine here hides it only on this date. Open a routine to view it. Changes in its editor apply to the shared routine on every date; deleting it removes it from your library and schedules." : "Edit repeating rules or remove all dates from the calendar. The routines stay in your library."}</p><div class="managed-routines">${routines.map((r, index) => `<div class="managed-routine"><div><span class="routine-type">${escape(r.typeCode)}</span><h3 class="h5">${escape(r.name)}</h3>${day ? "" : `<p>${escape(describe(r))}</p>`}</div><div class="manage-item-actions">${day ? `<a class="btn btn-sm btn-outline-secondary" href="/Routines/Details/${r.id}?returnUrl=${encodeURIComponent(navigation.dayUrl("edit", activeDate, calendarMonth))}">Open routine</a>` : `<button type="button" class="btn btn-sm btn-outline-secondary" data-edit-rule="${r.id}">Edit rule</button>`}<button type="button" class="remove-scheduled" data-remove-schedule="${index}" aria-label="Remove ${escape(r.name)}">&times;</button></div></div>`).join("") || '<p class="text-muted">No routines scheduled here.</p>'}</div>${day?.excludedRoutines.length ? `<details class="mt-3"><summary>Hidden on this day</summary>${day.excludedRoutines.map(r => `<div class="d-flex justify-content-between gap-2 mt-2"><span>${escape(r.name)}</span><button class="btn btn-sm btn-outline-secondary" type="button" data-restore-occurrence="${r.id}">Restore rule</button></div>`).join("")}</details>` : ""}`, '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Done</button>');
+        const editable = !day || day.canEdit;
+        const removeLabel = day ? "Hide on this day" : "Remove from schedule";
+        const rows = routines.map((r,index) => {
+            const back = encodeURIComponent(location.pathname + location.search);
+            return `<div class="managed-routine entry-manager-row ${r.typeCode==="Gym"?"gym":"regular"}">
+                <div><strong>${escape(r.name)}</strong><small>${escape(r.typeCode)} · ${escape(describe(r))}</small></div>
+                ${editable ? `<div class="manage-item-actions">
+                    <a class="btn btn-sm btn-outline-secondary" href="/Drafts/Edit?kind=R&sourceId=${r.id}&returnUrl=${back}">Edit routine</a>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-edit-rule="${r.id}" data-index="${index}">Edit schedule</button>
+                    <button type="button" class="remove-scheduled" data-remove-schedule="${index}" title="${removeLabel}" aria-label="${removeLabel} — ${escape(r.name)}">×</button>
+                </div>` : ""}
+            </div>`;
+        }).join("");
+        const hidden = day?.excludedRoutines || [];
+        showDialog("Manage routines", `
+            <p class="manager-scope">${day ? PlannerEntries.date(day.date) : "All dates"}${editable ? "" : " · Read only"}</p>
+            ${editable ? '<div class="entry-manager-actions"><button class="btn btn-primary" type="button" id="add-scheduled-routine">+ Add existing routine</button><a class="btn btn-outline-primary" href="/Routines/Create">Create a routine</a></div>' : ""}
+            ${routines.length>5 ? '<label class="form-label" for="routine-filter">Search by name</label><input type="search" class="form-control" id="routine-filter">' : ""}
+            <div class="managed-routines">${rows || `<p class="text-muted my-2">No routines scheduled${day ? " for this day" : ""}.</p>`}
+            <p hidden id="routine-no-match">No matches. <button type="button" class="btn btn-link">Clear search</button></p></div>
+            ${hidden.length ? `<details class="mt-3"><summary>Hidden on this day (${hidden.length})</summary>${hidden.map(r => `<div class="entry-manager-row"><span>${escape(r.name)}</span>${editable ? `<button class="btn btn-sm btn-outline-primary" type="button" data-restore-occurrence="${r.id}">Restore on this day</button>` : ""}</div>`).join("")}</details>` : ""}`,
+            '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Done</button>');
+        const filter = $("#routine-filter");
+        if (filter) {
+            filter.oninput = () => {
+                const query = filter.value.trim().toLowerCase();
+                root.querySelectorAll(".managed-routine").forEach((row,i) => row.hidden = !routines[i].name.toLowerCase().includes(query));
+                $("#routine-no-match").hidden = !!$(".managed-routine:not([hidden])");
+            };
+            $("#routine-no-match button").onclick = () => { filter.value=""; filter.oninput(); filter.focus(); };
+        }
         if ($("#add-scheduled-routine")) $("#add-scheduled-routine").onclick = () => picker(ruleDialog);
-        root.querySelectorAll("[data-edit-rule]").forEach(button => button.onclick = () => ruleDialog(state.managedRoutines.find(r => r.id === Number(button.dataset.editRule))));
+        root.querySelectorAll("[data-edit-rule]").forEach(button => button.onclick = () => {
+            const routine = routines[Number(button.dataset.index)];
+            ruleDialog(routine, routine.originDate || activeDate);
+        });
         root.querySelectorAll("[data-restore-occurrence]").forEach(button => button.onclick = () => save({ action: "RoutineDates", routineId: Number(button.dataset.restoreOccurrence), dates: [{ date: day.date, selected: null }] }, manageDialog));
         root.querySelectorAll("[data-remove-schedule]").forEach(button => button.onclick = () => {
             const routine = routines[Number(button.dataset.removeSchedule)];
@@ -351,9 +386,9 @@
     }
     // A rule is one explicit draft. Shared controls emit either an interval or weekday/category
     // pattern, leaving existing individual inclusions and exclusions intact.
-    function ruleDialog(routine) {
+    function ruleDialog(routine, occurrence = null) {
         closeModal();
-        PlannerSchedule.open("R",routine.id,{date:activeDate,after:reloadState}).catch(e=>notify(e.message,true));
+        PlannerSchedule.open("R",routine.id,{date:activeDate,occurrence,after:reloadState}).catch(e=>notify(e.message,true));
     }
     function picker(onPick) {
         const parent = snapshotModal();
@@ -371,6 +406,7 @@
                 PlannerUi.pages($("#picker-pages"), page, result.totalPages, search);
             } catch (error) { if (generation === modalGeneration && requestId === latestRequest) { $("#picker-results").textContent = ""; notify(error.message, true); } }
         }
+        PlannerUi.liveSearch($("#picker-query"),()=>search(1),()=>latestRequest++);
         search(1);
     }
 
@@ -462,6 +498,17 @@
             if (writeBlocked) { location.reload(); return; }
             notify("", true); render();
         };
+        // Keep the native month picker and its submitted values at phone widths.
+        const compactMonths = matchMedia("(max-width: 389px)");
+        const monthLabels = [...$("#chosen-month").options].map(option=>option.text);
+        function fitMonths() {
+            [...$("#chosen-month").options].forEach((option,i)=>{
+                option.text = compactMonths.matches ? monthLabels[i].slice(0,3) : monthLabels[i];
+                option.setAttribute("aria-label",monthLabels[i]);
+            });
+        }
+        fitMonths();
+        compactMonths.addEventListener("change",fitMonths);
         $("#month-jump").onsubmit = event => {
             const chosen = `${$("#chosen-year").value.padStart(4, "0")}-${$("#chosen-month").value.padStart(2, "0")}-01`;
             if (chosen > state.maxDate) { event.preventDefault(); notify("Choose a month within the next 24 months.", true); }

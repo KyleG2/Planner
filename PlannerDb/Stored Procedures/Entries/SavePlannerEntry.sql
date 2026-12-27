@@ -87,6 +87,30 @@ BEGIN
             OR EXISTS(SELECT 1 FROM @Times WHERE Weekday IS NULL OR Weekday NOT BETWEEN 0 AND 6 OR [Start] IS NULL OR (@Type='A' AND ([End] IS NULL OR [End]=[Start])) OR (@Type IN ('T','R') AND [End] IS NOT NULL))
             OR EXISTS(SELECT Weekday FROM @Times GROUP BY Weekday HAVING COUNT(*)>1)
             THROW 51600,'Provide one valid time for each weekday.',1;
+        -- Freeze the preceding dates and both clocks before replacing an appointment rule.
+        -- Existing explicit inclusions/exclusions from the effective date onward stay in place.
+        DECLARE @From DATE = JSON_VALUE(@Definition,'$.effectiveFrom');
+        IF @From IS NOT NULL
+        BEGIN
+            IF @Id IS NULL OR @Type<>'A' OR @Recurring<>1 OR @Scheduled<>1 OR @From<@Today OR @From>@Max
+                OR NOT EXISTS(SELECT 1 FROM Planning.PlannerEntries WHERE Id=@Id AND IsRecurring=1 AND IsScheduled=1)
+                OR PlanningInternal.EntryOccursOn(@Id,@From)=0
+                THROW 51600,'Choose a scheduled appointment on an editable date.',1;
+            DECLARE @Earlier TABLE ([Date] DATE PRIMARY KEY,[Time] TIME(0),EndTime TIME(0));
+            INSERT @Earlier
+            SELECT d.[Date],
+                CASE WHEN o.OverrideTime=1 THEN o.[Time] WHEN e.SameTimeEveryDay=1 THEN e.[Time] ELSE t.[Start] END,
+                CASE WHEN o.OverrideTime=1 THEN o.EndTime WHEN e.SameTimeEveryDay=1 THEN e.EndTime ELSE t.[End] END
+            FROM Planning.PlannerEntries e
+            CROSS APPLY GENERATE_SERIES(0,DATEDIFF(DAY,@Today,@From)-1,1) n
+            CROSS APPLY (SELECT DATEADD(DAY,n.value,@Today) [Date]) d
+            LEFT JOIN Planning.PlannerEntryDates o ON o.EntryId=e.Id AND o.[Date]=d.[Date]
+            LEFT JOIN Planning.PlannerEntryTimes t ON t.EntryId=e.Id AND t.Weekday=DATEDIFF(DAY,'19000101',d.[Date])%7
+            WHERE e.Id=@Id AND PlanningInternal.EntryOccursOn(@Id,d.[Date])=1;
+            DELETE Planning.PlannerEntryDates WHERE EntryId=@Id AND [Date]>=@Today AND [Date]<@From AND IsIncluded=1;
+            INSERT Planning.PlannerEntryDates(EntryId,[Date],IsIncluded,OverrideTime,[Time],EndTime)
+                SELECT @Id,[Date],1,1,[Time],EndTime FROM @Earlier;
+        END;
         IF @Id IS NULL
         BEGIN
             INSERT [Planning].[PlannerEntries](CreationToken,[Type],Title,CreatedDate,[Date],[Time],EndTime,IsRecurring,IsScheduled,DayKind,WeekdayMask,WeekdayMode,SameTimeEveryDay,Location,Attendees,IsAllDay,IntervalEvery,IntervalUnit,IntervalStartDate)
@@ -94,7 +118,7 @@ BEGIN
             SET @Id=CONVERT(INT,SCOPE_IDENTITY());
         END
         ELSE
-            UPDATE [Planning].[PlannerEntries] SET Title=@Title,[Date]=@Date,[Time]=@Time,EndTime=@End,IsRecurring=@Recurring,IsScheduled=@Scheduled,
+            UPDATE [Planning].[PlannerEntries] SET RuleFrom=COALESCE(@From,RuleFrom),Title=@Title,[Date]=@Date,[Time]=@Time,EndTime=@End,IsRecurring=@Recurring,IsScheduled=@Scheduled,
                 DayKind=@Kind,WeekdayMask=@Mask,WeekdayMode=@Mode,SameTimeEveryDay=@Same,Location=@Location,Attendees=@Attendees,ModifiedOnUtc=SYSUTCDATETIME(),
                 IsAllDay=@AllDay,IntervalEvery=@Every,IntervalUnit=@Unit,IntervalStartDate=@Start
             WHERE Id=@Id;
@@ -106,6 +130,11 @@ BEGIN
         INSERT [Planning].[PlannerEntryProgress] ([EntryId],[Date],[ItemId],[CompletedAtUtc]) SELECT @Id,[Date],ItemId,CompletedAtUtc FROM @Progress;
         DELETE FROM [Planning].[PlannerEntryTimes] WHERE EntryId=@Id;
         INSERT [Planning].[PlannerEntryTimes] ([EntryId],[Weekday],[Start],[End]) SELECT @Id,Weekday,[Start],[End] FROM @Times;
+        DECLARE @InitialAssignment NVARCHAR(MAX)=JSON_QUERY(@Definition,'$.assignment');
+        IF @InitialAssignment IS NOT NULL BEGIN
+            IF @Type<>'A' OR @OldType IS NOT NULL THROW 51600,'Invalid initial schedule.',1;
+            EXEC PlanningInternal.SaveAssignment 'E',@Id,@CalendarVersion,@InitialAssignment;
+        END;
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

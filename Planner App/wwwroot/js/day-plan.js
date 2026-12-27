@@ -7,6 +7,7 @@
     const root = document.querySelector("#day-plan-app"); if (!root) return;
     const $ = s => root.querySelector(s), esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const navigation = PlannerCalendarNavigation;
+    let reminderTarget = new URLSearchParams(location.search).get("item");
     let state, busy = false, sequence = 0, printReady = false;
     // Sequence reads so a slower response for an earlier date cannot replace the user's newer date
     // selection.
@@ -25,14 +26,28 @@
             if (navigate && location.pathname + location.search !== url) history.pushState(null, "", url);
             else history.replaceState(null, "", url);
             printReady = true; render();
+            if (reminderTarget) {
+                const card = [...root.querySelectorAll("[data-plan-item]")].find(c=>c.dataset.planItem===reminderTarget);
+                reminderTarget = null;
+                if (card) {
+                    for (let p=card.closest("details");p;p=p.parentElement.closest("details")) p.open=true;
+                    card.tabIndex=-1;
+                    card.focus({preventScroll:true});
+                    card.scrollIntoView({block:"center"});
+                    card.classList.add("reminder-target");
+                    setTimeout(()=>card.classList.remove("reminder-target"),5000);
+                }
+            }
             window.PlannerDemoTour?.calendarDayLoaded(state.date);
         } catch (e) { error(e.message); }
     }
     function error(message) { $("#plan-error").textContent = message; $("#plan-error").hidden = false; $("#plan-status").textContent = ""; }
     function card(item) {
         const colour = item.type === "Workout" ? "gym" : item.kind === "R" ? "routine"
-            : item.type === "Recurring task" ? "task"
-            : item.type === "Appointment / event" ? "event" : "todo";
+            : item.type === "Appointment / event" ? "event"
+            : item.type === "Permanent list" ? "todo plan-type-permanent"
+            : item.type === "Recurring task" || (!item.itemId && !item.group) ? "todo plan-type-single"
+            : "todo plan-type-list";
         const checkLabel = item.type === "Appointment / event" ? `${item.isCompleted ? "Undo attendance for" : "Mark attended"} ${item.title}`
             : `${item.isCompleted ? "Undo" : "Complete"} ${item.title}`;
         const check = item.canCheck
@@ -45,10 +60,11 @@
         }
         const metadata = [
             `<span>${esc(item.type === "Workout" ? "Gym routine" : item.type === "Recurring task" || item.type === "To-do" && !item.itemId && !item.group ? "Single to-do" : item.type)}</span>`,
-            completedDate&&completedDate>state.date?"<span>Completed later: "+esc(completedDate)+"</span>":"",
+            item.type!=="Appointment / event"&&completedDate&&completedDate>state.date?"<span>Completed later: "+esc(completedDate)+"</span>":"",
             item.time ? `<time>${item.immediatelyAfter ? "Then" : esc(item.time)}</time>` : "",
+            item.type==="Appointment / event" ? "<span>"+(item.isCompleted?"Attended":item.origin>state.today?"Upcoming":item.isLocked?"Attendance closed":"Attendance not recorded")+"</span>" :
             item.isCompleted && !item.canCheck ? "<span>Completed</span>" : "",
-            item.isLocked && !item.isCompleted ? (state.historyStatus==="Captured"?"<span>Captured</span>":"<span>Inactive</span>") : ""
+            item.type!=="Appointment / event" && item.isLocked && !item.isCompleted ? (state.historyStatus==="Captured"?"<span>Captured</span>":"<span>Inactive</span>") : ""
         ].join("");
         const url = new URL(item.url, location.origin);
         if (url.pathname.toLowerCase() === "/schedule/day") {

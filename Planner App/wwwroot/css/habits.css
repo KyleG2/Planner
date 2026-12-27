@@ -316,12 +316,14 @@ button.habit-cell:hover {
         padding:1.2rem;
     }
 }
-/* Reserve status/navigation/control height so loading and save messages do not jump the surrounding layout. */
-#habit-status {
-    min-height:1.5rem;
+#habit-status:empty { display:none; }
+#habit-status.habit-saved {
+    position:fixed; bottom:1rem; left:50%; transform:translateX(-50%);
+    background:var(--planner-paper); border:1px solid var(--planner-border);
+    border-radius:1rem; padding:.3rem .85rem; pointer-events:none; z-index:1050;
 }
 .habit-navigation {
-    min-height:86px;
+    min-height:44px;
     display:flex;
     align-items:center;
 }
@@ -355,21 +357,17 @@ button.habit-cell:hover {
 .habit-layout-toolbar #habit-view-controls {
     margin:0;
 }
-.habit-layout-toolbar .edit-mode-control { margin-inline-start:auto; }
-/* The icon's accessible label/pressed state still announces the mode on a narrow phone, while
-   the redundant badge yields room so both view choices and the edit control share one row. */
-@media(max-width:420px) {
-    .habit-layout-toolbar .mode-badge { display:none; }
+.habit-layout-toolbar { flex-wrap:wrap; }
+.habit-actions { display:flex; gap:.35rem; margin-inline-start:auto; }
+.habit-range { color:var(--planner-muted); }
+.habit-range summary { cursor:pointer; }
+.habit-range p { max-width:30rem; margin:.35rem 0; }
+.habit-layout-toolbar .btn { min-height:40px; padding-inline:.7rem; }
+@media(max-width:650px) {
+    .habit-range { order:3; flex-basis:100%; }
+    .habit-layout-toolbar { gap:.25rem; }
+    .habit-layout-toolbar .btn { padding-inline:.45rem; font-size:.875rem; }
 }
-/* Phone tracker layout: smaller template title, wrapping controls and compact dialog/toolbars. */
-@media(max-width:600px) {
-    .habit-layout-toolbar .btn {
-        padding-left:.6rem;
-        padding-right:.6rem;
-        white-space:nowrap;
-    }
-}
-
 /* Text labels make frozen and future grid rows distinguishable without hover or colour. */
 .habit-day-state {
     display:block;

@@ -30,7 +30,7 @@ choices; schedule-entries.js adds to-dos, recurring tasks and appointments.
                 <button class="btn btn-outline-secondary" type="submit">Go</button>
             </form>
             <a id="next-month" class="btn btn-outline-secondary" aria-label="Next month">&rarr;</a>
-            <div id="schedule-today" class="schedule-today date-secondary-controls"><a id="current-month" class="btn btn-outline-secondary" asp-action="Index" asp-route-year="@Model.Today.Year" asp-route-month="@Model.Today.Month" asp-fragment="calendar-today">Current month</a></div>
+            <div id="schedule-today" class="schedule-today date-secondary-controls"><a id="current-month" class="btn btn-outline-secondary" asp-action="Index" asp-route-year="@Model.Today.Year" asp-route-month="@Model.Today.Month" asp-fragment="calendar-today" aria-label="Current month"><span class="month-long">Current month</span><span class="month-short">This month</span></a></div>
         </div>
     <div id="schedule-day-navigation" class="day-navigation planner-date-controls" aria-label="Choose a day" hidden><a id="previous-day" class="btn btn-outline-secondary" aria-label="Previous day">&larr;</a><form id="day-jump" method="get" asp-action="Day"><label class="visually-hidden" for="chosen-day">Date</label><input type="date" class="form-control" id="chosen-day" name="date" min="1900-01-01" max="@Model.MaxDate.ToString("yyyy-MM-dd")" required /><button class="btn btn-outline-secondary" type="submit">Go</button></form><a id="next-day" class="btn btn-outline-secondary" aria-label="Next day">&rarr;</a><div class="date-secondary-controls"><a class="btn btn-outline-secondary" href="/Schedule/Day?date=@Model.Today.ToString("yyyy-MM-dd")">Today</a></div></div>
     </div>
@@ -38,6 +38,7 @@ choices; schedule-entries.js adds to-dos, recurring tasks and appointments.
     <div id="schedule-notice" class="alert alert-success" role="status" hidden></div>
     <div id="holiday-warning" class="alert alert-warning" role="status" hidden></div>
     <p id="history-estimate-warning" class="small text-muted mb-3" hidden>Estimated routines and day types use your current settings and available date overrides. They may differ from what was planned then; other plans and completed actions are not reconstructed. Estimates are shown on this calendar only. Recorded days remain unchanged. <a href="/Settings">Change this in settings</a>.</p>
+    <div id="day-classification-tools" hidden></div>
     <div class="schedule-toolbar">
         <div class="d-flex gap-2 flex-wrap">
             <div id="schedule-month-actions" class="d-flex gap-2 flex-wrap">

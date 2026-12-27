@@ -61,7 +61,14 @@
                     </div>
                     <label class="print-check-option"><input id="print-guides" class="form-check-input" type="checkbox" checked /> Cutting guides</label>
                 }
-                <label class="print-check-option"><input id="print-completed" class="form-check-input" type="checkbox" checked="@isDay" /> Include completed</label>
+                @if (isDay)
+                {
+                    @await Html.PartialAsync("_DayPrintOptions", "print")
+                }
+                else
+                {
+                    <label class="print-check-option"><input id="print-completed" class="form-check-input" type="checkbox" /> Include completed</label>
+                }
                 @if (!isDay)
                 {
                     <label class="print-check-option"><input id="print-duplex" class="form-check-input" type="checkbox" /> Pair front and back</label>

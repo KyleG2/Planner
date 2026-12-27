@@ -33,6 +33,11 @@ foreach ($name in $projects.Keys) {
 }
 $operations = Join-Path $release 'ops'
 New-Item -ItemType Directory -Path $operations | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'maintenance.caddy') -Destination $operations
+& (Join-Path $PSScriptRoot '../PlannerDb/Scripts/BuildPlanManagementUpgrade.ps1') -OutputPath (Join-Path $operations 'plan-management.sql')
+if ((Get-FileHash -LiteralPath (Join-Path $operations 'plan-management.sql')).Hash -ne '70a386fe6c777731611b862fa8b7bbea9a1102ea7d32f597feb00e4b67e2a2f6') {
+    throw 'Review the updated plan migration before packaging.'
+}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'planner_server.py') -Destination $operations
 foreach ($helper in @('retained_preupgrade.py','retained_archive.py','retained_backup_finish.py','retained_backup_verify.py')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $helper) -Destination $operations

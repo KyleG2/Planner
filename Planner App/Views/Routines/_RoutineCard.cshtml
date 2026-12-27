@@ -7,5 +7,5 @@ and destination; data-routine-link enables the per-tab Back trail.
 <a class="routine-card routine-card-link @(Model.TypeCode == "Gym" ? "routine-card--gym" : "routine-card--regular")" href="@Model.DetailsUrl" data-routine-link>
     <span class="routine-type">@Model.TypeCode</span>
     <h3>@Model.Name</h3>
-    <p class="routine-card-date">@(Model.ModifiedOnUtc.HasValue ? "Last modified" : "Created"): @((Model.ModifiedOnUtc ?? Model.CreatedOnUtc).ToString("yyyy-MM-dd"))</p>
+    <p class="routine-card-date">@(Model.ModifiedOnUtc.HasValue ? "Last modified" : "Created"): @((Model.ModifiedOnUtc ?? Model.CreatedOnUtc).ToString("d MMM yyyy"))</p>
 </a>

@@ -9,7 +9,7 @@ search/Back context without fetching a whole client-side application.
     ViewData["Title"] = "Search routines";
 }
 
-<div class="workout-history-heading"><div><h1>Search Routines</h1></div><a class="btn btn-primary" asp-action="Create">Create a to-do</a></div>
+<div class="workout-history-heading"><div><h1>Search routines</h1></div><a class="btn btn-primary" asp-action="Create">Create a routine</a></div>
 
 <details id="search-filters" class="search-panel" open>
     <summary>Search filters</summary>
@@ -39,6 +39,7 @@ search/Back context without fetching a whole client-side application.
     </form>
 </details>
 
+<div id="routine-results" aria-live="polite">
 @if (Model.ErrorMessage is not null)
 {
     <div class="alert alert-danger" role="alert">
@@ -58,61 +59,14 @@ else if (Model.Routines.Count == 0)
 }
 else
 {
-    <div class="results-heading">
-        <h2>Routines</h2>
-        <p>@Model.TotalCount result@(Model.TotalCount == 1 ? string.Empty : "s")</p>
-    </div>
-
-    <section class="routine-grid" aria-label="Routine search results">
+    <p id="library-count" role="status" class="text-muted mt-4">Showing @Model.Routines.Count of @Model.TotalCount</p>
+    <section class="routine-grid library-grid" aria-label="Routine search results"
+             data-page="@Model.PageNumber" data-pages="@Model.TotalPages" data-total="@Model.TotalCount">
         @foreach (var routine in Model.Routines)
         {
             <partial name="_RoutineCard" model="routine" />
         }
     </section>
-
-    @if (Model.TotalPages > 1)
-    {
-        <nav class="routine-pagination" aria-label="Routine result pages">
-            <ul class="pagination justify-content-center">
-                <li class="page-item @(!Model.HasPreviousPage ? "disabled" : null)">
-                    <a class="page-link"
-                       asp-controller="Routines"
-                       asp-action="Search"
-                       asp-route-name="@Model.Name"
-                       asp-route-typeCode="@Model.TypeCode"
-                       asp-route-page="@(Model.PageNumber - 1)"
-                       aria-disabled="@(!Model.HasPreviousPage)">
-                        Previous
-                    </a>
-                </li>
-
-                @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
-                {
-                    <li class="page-item @(pageNumber == Model.PageNumber ? "active" : null)">
-                        <a class="page-link"
-                           asp-controller="Routines"
-                           asp-action="Search"
-                           asp-route-name="@Model.Name"
-                           asp-route-typeCode="@Model.TypeCode"
-                           asp-route-page="@pageNumber"
-                           aria-current="@(pageNumber == Model.PageNumber ? "page" : null)">
-                            @pageNumber
-                        </a>
-                    </li>
-                }
-
-                <li class="page-item @(!Model.HasNextPage ? "disabled" : null)">
-                    <a class="page-link"
-                       asp-controller="Routines"
-                       asp-action="Search"
-                       asp-route-name="@Model.Name"
-                       asp-route-typeCode="@Model.TypeCode"
-                       asp-route-page="@(Model.PageNumber + 1)"
-                       aria-disabled="@(!Model.HasNextPage)">
-                        Next
-                    </a>
-                </li>
-            </ul>
-        </nav>
-    }
+    <div id="library-more" class="text-center mt-3"></div>
 }
+</div>

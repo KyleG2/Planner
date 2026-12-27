@@ -27,6 +27,16 @@ Sections 1 to 5 cover a normal update. Read sections 6 and 7 when database defin
 
 **Quick checklist:** test the feature; classify the database change; build a unique release; upload and verify it; check server health; deploy; check health again; test on Android; record the release and backup.
 
+## Scheduling release and public maintenance page
+
+Both public Caddy sites import `/etc/caddy/planner-maintenance.caddy` inside their site blocks. The packaged source is `ops/maintenance.caddy`. Keep a copy of the previous proxy configuration, validate the candidate with `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, then reload Caddy. Keep Caddy running through application restarts.
+
+On a proxy connection failure, HTML GET and HEAD requests receive a non-cacheable 503 page that retries after 20 seconds. Other requests receive a plain 503. This cannot cover a stopped proxy, disconnected server or direct Tailscale connection that bypasses Caddy. During maintenance, check the public URL with an explicit `Accept: text/html` header. Afterward verify the login and demo pages, a fresh demo session and versioned CSS and JavaScript responses.
+
+The December scheduling upgrade uses the complete generated `ops/plan-management.sql` in both releases. The dated migration under Migrations only adds a column. Rehearse the complete batch on a restored database and compare the inventory. Use the personal installer's retained backup workflow for the reviewed source release. For the isolated demo, back up and verify its database, then use the staged demo administrator's `migrate-plans` and `runtime-check` commands with the protected demo credentials. Preserve the previous application releases. If migration succeeds but startup fails, inspect the recorded migration state and use the existing resume procedure.
+
+Production push settings live in a systemd drop-in for planner-api. Preserve the restricted push directory under /var/lib/planner and the Data Protection key ring together. Both are included in retained server backups. A SQL-only restore cannot recover subscriptions. The temporary demo keeps push disabled.
+
 ## First time using this handbook
 
 Before treating updates as routine, confirm that the private website opens on both devices, the Tailscale policy limits access to the intended PC and phone, and your recovery key has two safe copies. Complete a restart test and an encrypted-backup recovery rehearsal. A passing server check alone does not prove those browser and recovery steps.

@@ -11,8 +11,6 @@
     --planner-border: #dddcca;
     --planner-green: #236b54;
     --planner-green-dark: #164c3b;
-    --planner-regular: #4f6f9c;
-    --planner-gym: #a75b35;
 }
 /* Base type scale; the following tablet breakpoint increases the root size used by rem-based spacing and text. */
 html {

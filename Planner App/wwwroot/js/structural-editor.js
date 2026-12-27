@@ -4,6 +4,7 @@
     const root=document.querySelector("#structural-editor");if(!root)return;
     const boot=JSON.parse(document.querySelector("#structural-bootstrap").textContent),$=s=>root.querySelector(s),ui=PlannerEntries;
     const token=$("[name=__RequestVerificationToken]").value,context={};
+    let setupReminders=false,reminder;
     let row,doc,revision=0,saved=0,timer,running,blocked=false,publishing=false,leaving=false,clipboard;
     const status=text=>{$("#draft-status").textContent=text;$("#draft-status").hidden=!text;};
     const error=text=>{$("#draft-error").textContent=text;$("#draft-error").hidden=!text;};
@@ -80,6 +81,27 @@
         holder.append(wrap);
         return input;
     }
+    function firstMinute(item) {
+        if(item.start!=null)return item.start;
+        if(item.kind==="Reference"){
+            const source=doc.references?.[item.referenceId]?.root;
+            return source ? firstMinute(source) : null;
+        }
+        for(const child of item.children||[]){
+            const start=firstMinute(child);
+            if(start!=null)return start;
+        }
+        return null;
+    }
+    const clockText=m=>m==null?"":String(Math.floor(m%1440/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+    function descendants(item){return (item.children||[]).flatMap(child=>[child,...descendants(child)]);}
+    function draftTiming(){
+        const root={start:doc.start,children:doc.nodes},items=descendants(root);
+        const end=n=>Math.max(-1,...[n,...descendants(n)].map(c=>firstMinute(c)??-1));
+        return {start:firstMinute(root),end:end(root),containers:items.filter(c=>c.kind==="Container"&&firstMinute(c)!=null&&/^[rc][0-9]+$/.test(c.key))
+            .map(c=>({key:c.key,title:c.title,parents:items.filter(p=>p.kind==="Container"&&descendants(p).includes(c)).map(p=>p.key),start:firstMinute(c),end:end(c)}))};
+    }
+    const timeDisplays=new Map();
     function times(holder, target, key) {
         const box = node("div", "draft-time-fields");
         const dayLabel = node("label", "draft-field");
@@ -91,7 +113,7 @@
             option.value = number;
             day.append(option);
         }
-        day.value = Math.floor((target.start || 0) / 1440) + 1;
+        day.value = Math.floor((firstMinute(target) || 0) / 1440) + 1;
         dayLabel.append(dayText, day);
         box.append(dayLabel);
         const time = field(box, "", target.start == null ? "" :
@@ -102,18 +124,79 @@
         box.append(hint);
         function apply() {
             if (!time.checkValidity()) return;
-            target.start = time.value ? (Number(day.value)-1)*1440 + Number(time.value.slice(0,2))*60 + Number(time.value.slice(3,5)) : null;
-            hint.textContent = time.value ? "" : "Any time";
+            const old=firstMinute(target);
+            const next=time.value ? (Number(day.value)-1)*1440 + Number(time.value.slice(0,2))*60 + Number(time.value.slice(3,5)) : null;
+            if(target.kind==="Container" && old!=null && next!=null) {
+                const delta=next-old;
+                const moved=descendants(target).filter(c=>c.start!=null || c.kind==="Reference"&&firstMinute(c)!=null);
+                if(moved.some(c=>firstMinute(c)+delta<0||firstMinute(c)+delta>=44640)){
+                    error("Keep shifted steps within days 1–31.");timeDisplays.get(key)();return;
+                }
+                for(const child of moved)child.start=firstMinute(child)+delta;
+            }
+            target.start=next;
+            for(const [id,refresh] of timeDisplays)if(id!==key)refresh();
+            hint.textContent=next==null?"Any time":next>=1440?"Continues after midnight":"";
+            if(row.kind==="R")updateSummary();
         }
         day.onchange = () => { apply(); touch(); };
-        apply();
+        function refresh(){
+            const minute=firstMinute(target);
+            time.value=clockText(minute);
+            day.value=Math.floor((minute||0)/1440)+1;
+            hint.textContent=minute==null?"Any time":target.start==null?"From first timed item":minute>=1440?"Continues after midnight":"";
+        }
+        timeDisplays.set(key,refresh);refresh();
         holder.append(box);
+    }
+    // Share only a locator. The receiving tab reads the item from an owner-checked
+    // draft and keeps the existing source-version guard through publication.
+    const owner=document.body.dataset.plannerOwner;
+    const clipboardKey="planner.structural.clipboard.v2."+owner;
+    let localCopy;
+    function updateClipboard(value) {
+        clipboard=row?.kind==="R" && value?.type===doc.type ? value : null;
+        root.querySelectorAll("[data-paste]").forEach(button=>button.hidden=!clipboard);
+        root.querySelectorAll("[data-clear-copy]").forEach(button=>button.hidden=!clipboard);
+    }
+    function readClipboard(){
+        try {updateClipboard(JSON.parse(localStorage.getItem(clipboardKey)));}
+        catch {updateClipboard(null);}
+    }
+    window.addEventListener("storage",event=>{
+        if(event.key===clipboardKey||event.key===null){localCopy=null;readClipboard();}
+    });
+    function clearClipboard(){
+        try{localStorage.removeItem(clipboardKey);}catch{}
+        localCopy=null;updateClipboard(null);status("Copied item cleared.");
     }
     async function copy(item){
         if(!await flush())return;
-        clipboard=structuredClone(item);clipboard.copiedFromDraftId=row.id;clipboard.copiedFromVersion=row.version;
-        try{sessionStorage.setItem("planner.structural.clipboard",JSON.stringify({kind:row.kind,type:doc.type,node:clipboard}));}catch{}
-        status("Item copied. Choose Paste in a compatible draft.");render();
+        const value={type:doc.type,id:row.id,version:row.version,key:item.key};
+        localCopy=structuredClone(item);
+        updateClipboard(value);
+        try{
+            localStorage.setItem(clipboardKey,JSON.stringify(value));
+            status("Copied. Paste in a compatible routine in any tab.");
+        }catch{status("Copied in this tab. Browser storage is unavailable.");}
+    }
+    async function paste(items){
+        const choice=clipboard;
+        if(!choice||blocked||publishing)return;
+        try{
+            let item=localCopy;
+            if(!item){
+                const source=await request("/Drafts/Data/"+encodeURIComponent(choice.id));
+                if(clipboard!==choice||blocked||publishing)return;
+                if(source.version!==choice.version || source.state!=="Open" || source.kind!=="R" || source.working.type!==doc.type)
+                    throw Error("The source draft changed. Copy the item again.");
+                item=descendants({children:source.working.nodes}).find(n=>n.key===choice.key);
+            }
+            if(!item)throw Error("The copied item is unavailable. Copy it again.");
+            const copy=fresh(item);
+            copy.copiedFromDraftId=choice.id;copy.copiedFromVersion=choice.version;
+            items.push(copy);touch();render();
+        }catch(failure){error(failure.message);}
     }
     function fresh(item){const result=structuredClone(item);result.key=(row.kind==="E"?"i":"n")+crypto.randomUUID();result.containerId=null;result.children=result.children.map(fresh);return result;}
     function add(items,kind,reference){const item={key:(row.kind==="E"?"i":"n")+crypto.randomUUID(),kind,title:reference?.name||"",referenceId:reference?.id||null,children:[],weight:0,sets:3,rest:60,start:null};items.push(item);touch();render();document.getElementById("draft-title-"+item.key)?.focus();}
@@ -147,6 +230,7 @@
                 const eligible = data.items.filter(routine => routine.id !== row.sourceId && !items.some(item => item.referenceId === routine.id));
                 for (const routine of eligible) {
                     const label = node("label", "linked-routine-choice"), radio = node("input", "form-check-input");
+                    label.classList.add(routine.typeCode==="Gym" ? "routine-card--gym" : "routine-card--regular");
                     const text = node("span");
                     radio.type = "radio";
                     radio.name = "reference";
@@ -168,6 +252,7 @@
             ui.close();
             restoreFocus();
         };
+        PlannerUi.liveSearch(query,()=>search(),()=>{sequence++;selected=null;link.disabled=true;});
         search();
     }
     function drawNodes(holder, items, depth = 0, parentKey = null) {
@@ -263,7 +348,14 @@
             action(box, "+ Add container", () => add(items, "Container"), depth >= 30);
             action(box, "+ Add linked routine", event => chooseReference(items, event.currentTarget)).dataset.addLink = "";
         }
-        if (clipboard && row.kind === "R") action(box, "Paste copied item", () => { items.push(fresh(clipboard)); touch(); render(); });
+        if(row.kind==="R"){
+            const pasteButton=action(box,"Paste copied item",()=>paste(items));
+            pasteButton.dataset.paste="";pasteButton.hidden=!clipboard;
+            if(!depth){
+                const clear=action(box,"Clear copied item",clearClipboard);
+                clear.dataset.clearCopy="";clear.hidden=!clipboard;
+            }
+        }
         holder.append(box);
     }
     function renderHeading(content) {
@@ -338,7 +430,9 @@
         header.append(text, options);
         content.append(header);
     }
+    let updateSummary=()=>{};
     function render(){
+        timeDisplays.clear();
         const content=$("#draft-content");
         content.replaceChildren();
         if(row.state!=="Open"){content.append(node("p","alert alert-info",row.state==="Committed"?"These changes were saved.":"This draft was discarded."));if(row.resultId)action(content,"Open saved item",()=>location.href=resultUrl(row));controls();return;}
@@ -350,13 +444,21 @@
         const baseline=row.original.schedule || PlannerSchedule.fromEntry(row.original.entry);
         const initial=doc.schedule || (doc.entry?PlannerSchedule.fromEntry(doc.entry):{...baseline,time:doc.start==null?null:String(Math.floor(doc.start%1440/60)).padStart(2,"0")+":"+String(doc.start%60).padStart(2,"0")});
         const summaryText=value=>{summary.textContent=PlannerSchedule.describe(value);};
-        summaryText(initial);
+        updateSummary=()=>{
+            const value=doc.schedule||initial;
+            const start=row.kind==="R"?draftTiming().start:null;
+            summaryText(value);
+            if(start!=null&&!value.time&&value.sameTimeEveryDay!==false)
+                summary.textContent+=" · Usual start "+clockText(start);
+        };
+        updateSummary();
         const occurrence=new URL(location.href).searchParams.get("date");
         const button=action(section,label,()=>PlannerSchedule.editDraft(doc.schedule || initial,context,{
-            title:doc.type==="P"?"Schedule reminders":"Scheduling",saved:row.sourceId?baseline:null,occurrence,
-            series:row.kind==="E"&&doc.savedEntry?.isScheduled&&["R","T"].includes(doc.type),
+            hasItems:row.kind==="R"||["O","R","P"].includes(doc.type),reminder,stageReminder:value=>{reminder=value;},timing:row.kind==="R"?draftTiming():null,setupReminders,chooseReminders:chosen=>{setupReminders=chosen;},
+            kind:row.kind,sourceId:row.sourceId,title:doc.type==="P"?"Schedule reminders":"Scheduling",saved:row.sourceId?baseline:null,occurrence,
+            series:row.kind==="R"?!!baseline.repeat:doc.savedEntry?.isScheduled&&["R","T"].includes(doc.type),
             completedThroughDate:doc.savedEntry?.completedThroughDate,
-            save:value=>{doc.schedule=value;summaryText(value);touch();}
+            save:value=>{doc.schedule=value;updateSummary();touch();}
         }));
         button.dataset.editSchedule="";button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-describedby",summary.id);
         section.append(summary);content.append(section);
@@ -404,8 +506,21 @@
         if(!$("#draft-form").reportValidity()||!await flush())return;
         const changedRoutine = row.kind === "R" && !!row.sourceId && !same(doc, row.original);
         publishing=true;controls();status("Publishing all draft changes…");
-        try{row=await request("/Drafts/Publish/"+row.id,{version:row.version});if(changedRoutine)window.PlannerDemoTour?.complete("routine");clean();leaving=true;location.href=destination||resultUrl(row);}
-        catch(failure){error(failure.message);section?.querySelector("button")?.focus({preventScroll:true});$("#draft-conflict-help").hidden=failure.status!==409;try{const receipt=await request("/Drafts/Data/"+row.id);if(receipt.state==="Committed"){row=receipt;if(changedRoutine)window.PlannerDemoTour?.complete("routine");clean();leaving=true;location.href=destination||resultUrl(receipt);return;}if(receipt.version!==row.version)blocked=true;status("The definition was not published. Your draft is retained.");}catch{blocked=true;status("Publish outcome unconfirmed. Reload this draft to check its status before retrying or discarding.");}backup();}
+        function committed(receipt){
+            row=receipt;
+            if(changedRoutine)window.PlannerDemoTour?.complete("routine");
+            clean();leaving=true;
+            const finish=()=>{location.href=destination||resultUrl(row);};
+            if(reminder&&window.PlannerReminders)
+                window.PlannerReminders.commit({...reminder,id:row.resultId||row.sourceId}).then(finish).catch(failure=>{
+                    window.alert("Plan saved. Check reminder settings before retrying. "+failure.message);finish();
+                });
+            else if(setupReminders && row.resultId && window.PlannerReminders)
+                window.PlannerReminders.afterSave(row.kind,row.resultId,!!doc.schedule?.repeat,finish);
+            else finish();
+        }
+        try{committed(await request("/Drafts/Publish/"+row.id,{version:row.version}));}
+        catch(failure){error(failure.message);section?.querySelector("button")?.focus({preventScroll:true});$("#draft-conflict-help").hidden=failure.status!==409;try{const receipt=await request("/Drafts/Data/"+row.id);if(receipt.state==="Committed"){committed(receipt);return;}if(receipt.version!==row.version)blocked=true;status("The definition was not published. Your draft is retained.");}catch{blocked=true;status("Publish outcome unconfirmed. Reload this draft to check its status before retrying or discarding.");}backup();}
         finally{publishing=false;controls();}
     }
     async function discard(destination,ask=true){
@@ -431,10 +546,10 @@
     window.addEventListener("beforeunload",event=>{if(!leaving&&(publishing||running||revision!==saved||ui.busy)){backup();event.preventDefault();event.returnValue="";}});
     (async()=>{
         try{
-            Object.assign(context,await request("/Entries/Context"));let copied;try{copied=JSON.parse(sessionStorage.getItem("planner.structural.clipboard"));}catch{}
+            Object.assign(context,await request("/Entries/Context"));
             if(boot.id)row=await request("/Drafts/Data/"+boot.id);
             else{const key="planner.structural.begin."+boot.kind+"."+(boot.sourceId||boot.type||"new");const id=sessionStorage.getItem(key)||crypto.randomUUID();sessionStorage.setItem(key,id);row=await request("/Drafts/Begin",{id,kind:boot.kind,sourceId:boot.sourceId,type:boot.type,title:boot.title});sessionStorage.removeItem(key);$("#draft-recovery").hidden=same(row.original,row.working);}
-            doc=structuredClone(row.working);if(row.kind==="R"&&copied?.kind==="R"&&copied.type===doc.type)clipboard=copied.node;
+            doc=structuredClone(row.working);readClipboard();
             const url=new URL(location.href);url.searchParams.set("id",row.id);url.searchParams.set("kind",row.kind);if(row.sourceId)url.searchParams.set("sourceId",row.sourceId);history.replaceState(null,"",url.pathname+url.search);
             render();recover();status("");
         }catch(failure){error(failure.message);status("The draft could not be opened.");blocked=true;controls();}

@@ -44,7 +44,7 @@ public sealed class ScheduleService(IScheduleRepository repository, TimeProvider
             foreach (var routine in data.Routines) {
                 var root=(await trees.GetAsync("R",routine.Id,cancellationToken,state)).Root;
                 roots[routine.Id]=root;
-                spans[routine.Id]=Math.Min(30,1+Math.Max(0,PlanTiming.End(root)/1440));
+                spans[routine.Id]=PlanTiming.Lookback(root,routine.ScheduleOptions);
             }
         }
         var captured=new Dictionary<DateOnly,Planner.Business.Models.Plans.DayPlanView>();

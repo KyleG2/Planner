@@ -14,6 +14,7 @@ using Planner.DataAccess.Repositories;
 using Planner.DataAccess.Contracts.Entries;
 using Planner.Business.Models.Plans;
 using Planner.Business.Models.Entries;
+using Planner.Business.Models.Drafts;
 using Planner.Business.Models.Schedule;
 using Planner.Business.Services;
 using Planner.DataAccess.Contracts.Workouts;
@@ -27,15 +28,49 @@ var quickLeaves = PlanTiming.Flatten(quick);
 Check(quickLeaves.Count==2 && quickLeaves.All(l=>l.Minutes==540) && quickLeaves[1].ImmediatelyAfter,"Quick routines stay together without artificial minute gaps");
 var mixed = new PlanNode { Start=540,Children=[new(){Key="a",Type="Step",Start=540},new(){Key="b",Type="Step"},new(){Key="c",Type="Step",Start=600}] };
 Check(PlanTiming.Flatten(mixed).Single(l=>l.Path.EndsWith("/b")).Minutes is null,"Untimed children of mixed routines stay in Whenever");
-var container = new PlanNode { Start=540,Children=[new(){Key="a",Type="Container",Start=540,Children=[new(){Key="b",Type="Step",Start=540},new(){Key="c",Type="Step",Start=600}]},new(){Key="d",Type="Step",Start=570}] };
+var container = new PlanNode { Start=540,Children=[new(){Key="a",Type="Container",Start=540,Children=[new(){Key="b",Type="Step",Start=540},new(){Key="c",Title="Wrap up",Type="Step",Start=600}]},new(){Key="d",Title="Next step",Type="Step",Start=570}] };
 Check(!PlanTiming.Align(container,false),"Later siblings must follow the last descendant");
-PlanTiming.Align(container,true); Check(container.Children[1].Start==601,"Conflict repair shifts the later sibling");
+PlanTiming.Align(container,true);
+Check(container.Children[1].Start==600&&PlanTiming.Align(container,false),"Conflict repair moves the later sibling to the same minute");
 PlanTiming.Shift(container.Children[0],60); Check(container.Children[0].Children[1].Start-container.Children[0].Children[0].Start==60,"Shifts preserve child spacing");
 var nested = new PlanNode { Start=540,Children=[new(){Key="a",Type="Step"},new(){Key="b",Type="Container",Children=[new(){Key="c",Type="Step",Start=600}]}] };
 Check(PlanTiming.Align(nested,false)&&nested.Children[0].Start==540,"A timed descendant also anchors the first child to its parent's start");
 var nestedConflict = new PlanNode { Start=540,Children=[new(){Type="Container",Children=[new(){Type="Step",Start=480},new(){Type="Step",Start=600}]},new(){Type="Step",Start=550}] };
 PlanTiming.Align(nestedConflict,true);
-Check(PlanTiming.Align(nestedConflict,false)&&nestedConflict.Children[0].Start==540&&nestedConflict.Children[1].Start>PlanTiming.End(nestedConflict.Children[0]),"Nested repair preserves the parent anchor and the boundary after its final child");
+Check(PlanTiming.Align(nestedConflict,false)&&nestedConflict.Children[0].Start==540&&nestedConflict.Children[1].Start==PlanTiming.End(nestedConflict.Children[0]),"Nested repair preserves the parent anchor and permits a shared boundary minute");
+
+DraftNode Step(string title, int start) => new() { Key = Guid.NewGuid().ToString(), Kind = "Step", Title = title, Start = start };
+var workday = new StructuralDraft { Title = "Workday routine", Type = "Regular", Nodes =
+[
+    new() { Key = "morning", Kind = "Container", Title = "Morning", Start = 480, Children =
+        [Step("Make bed", 480), Step("Shower", 485), Step("Tongue scrape", 500), Step("Brush teeth", 500),
+         Step("Deodorant", 500), Step("Aftershave", 500), Step("Moisturise", 500), Step("Walk", 510),
+         Step("Breakfast", 530), Step("Check phone", 560), Step("Start work", 570)] },
+    new() { Key = "midday", Kind = "Container", Title = "Midday", Start = 570, Children =
+        [Step("Work", 570), Step("Lunch", 780), Step("Work", 810), Step("Chores", 1020)] },
+    new() { Key = "evening", Kind = "Container", Title = "Evening", Start = 1020, Children =
+        [Step("Take down your laundry", 1270), Step("Duolingo", 1280), Step("Plan tomorrow", 1290),
+         Step("Schedule prospects", 1290), Step("Track habits", 1290), Step("Put phone away", 1320),
+         Step("Go to bed", 1320), Step("Read", 1320)] }
+] };
+StructuralDraftService.ValidateComplete(workday, "R");
+var midday = workday.Nodes[1].Children;
+workday.Nodes[2].Children.Insert(0, midday[^1]);
+midday.RemoveAt(midday.Count - 1);
+StructuralDraftService.ValidateComplete(workday, "R");
+Check(workday.Nodes[2].Children.Select(step => step.Start).SequenceEqual(
+    new int?[] { 1020, 1270, 1280, 1290, 1290, 1290, 1320, 1320, 1320 }), "Shared evening times stay in place");
+workday.Nodes[2].Children[^1].Start = 1310;
+try
+{
+    StructuralDraftService.ValidateComplete(workday, "R");
+    throw new Exception("Draft publish accepted a backwards bedtime step");
+}
+catch (ArgumentException error)
+{
+    Check(error.Message.Contains("“Read” (21:50)") && error.Message.Contains("“Go to bed” (22:00)"),
+        "Draft publish identifies the backwards step and the preceding step with their times");
+}
 
 // Source links use the owning routine and placement key, even when identical text appears
 // repeatedly through different references. The occurrence path still identifies daily completion.
@@ -94,11 +129,11 @@ async Task<TimingResult> Edit(string kind,int id,string key,int? minutes,string 
 var v=await trees.GetAsync("R",routine,default);var first=v.Root.Children[0].Key;var second=v.Root.Children[1].Key;
 Check((await Edit("R",routine,"root",540)).Saved,"Root time saved");
 Check((await Edit("R",routine,second,600)).Saved,"Second time saved; first inherits root");
-var conflict=await Edit("R",routine,second,null,"Move","root",0);Check(conflict.RequiresTime&&!conflict.Saved,"Conflicting drag asks for a new time without changing data");
+var conflict=await Edit("R",routine,second,null,"Move","root",0);
+Check(conflict.RequiresTime&&!conflict.Saved&&conflict.Message!.Contains("First task")&&conflict.Message.Contains("Second task"),"Conflicting drag identifies both steps and asks for a new time without changing data");
 v=await trees.GetAsync("R",routine,default);Check(v.Root.Children[0].Key==first,"Cancelled drag preserves order");
-conflict=await Edit("R",routine,second,540,"Move","root",0);Check(conflict.RequiresShifts&&!conflict.Saved,"Remaining conflicts require confirmation");
-Check((await Edit("R",routine,second,540,"Move","root",0,true)).Saved,"Confirmed shift saves atomically");
-v=await trees.GetAsync("R",routine,default);Check(v.Root.Children[0].Key==second&&v.Root.Children[1].Start==541,"Moved item and shifted siblings have valid times");
+Check((await Edit("R",routine,second,540,"Move","root",0)).Saved,"Moving an item to a shared time saves without prompting");
+v=await trees.GetAsync("R",routine,default);Check(v.Root.Children[0].Key==second&&v.Root.Children[1].Key==first&&v.Root.Children.Take(2).All(n=>n.Start==540),"Moved items preserve their equal times");
 Check((await Edit("R",routine,first,1500)).Saved,"Overnight time saved");
 var scheduleView=await calendar.GetAsync(today.Year,today.Month);await calendar.EditAsync(new(){Action="RoutineDates",ExpectedVersion=scheduleView.Settings.Version,RoutineId=routine,Dates=[new(today,true)]});
 scheduleView=await calendar.GetAsync(today.Year,today.Month);Check(scheduleView.Days.Single(d=>d.Date==today.AddDays(1)).Routines.Any(r=>r.Id==routine&&r.OriginDate==today),"Calendar includes overnight continuation");
@@ -175,6 +210,53 @@ foreach (var definition in new EntryDefinition[] {
     new(){Type="T",Title="Stretch and walk",IsRecurring=true,IsScheduled=true,WeekdayMask=127,Time="11:00"},
     new(){Type="A",Title="Meet Alex",Date=today,IsScheduled=true,Time="14:00",EndTime="15:00",Location="Cafe"}
 }) { context=await entries.ContextAsync(default);await entries.SaveAsync(null,new(){CreationToken=Guid.NewGuid(),CalendarVersion=context.CalendarVersion,Definition=definition},default); }
+// Exercise the same occurrence and series commands used by the three schedule managers.
+if (args.Contains("--manager-checks"))
+{
+    var features = new PlanFeatureService(plans,repository,TimeProvider.System);
+    async Task Assign(string kind,int id,AssignmentSchedule assignment)
+    {
+        var snap = await features.AssignmentAsync(kind,id,default);
+        await features.SaveAssignmentAsync(new(kind,id,snap.GetProperty("version").GetString()!,
+            snap.GetProperty("calendarVersion").GetString()!,assignment),default);
+    }
+    var tomorrow = today.AddDays(1);
+    var effectiveDay = today.AddDays(2);
+    var permanent = await entries.SaveAsync(null,new() { CreationToken=Guid.NewGuid(),
+        CalendarVersion=(await entries.ContextAsync(default)).CalendarVersion,
+        Definition=new(){ Type="P", Title="Weekly library list" } },default);
+    foreach (var (kind,id) in new[] { ("R",routine),("E",permanent) })
+    {
+        await Assign(kind,id,new(){ Repeat=true,WeekdayMask=127,Time="10:00" });
+        await Assign(kind,id,new(){ OnlyOccurrence=tomorrow,Dates=[new(tomorrow,true,"11:00",true)] });
+        var snap = await features.AssignmentAsync(kind,id,default);
+        Check(snap.GetProperty("schedule").GetProperty("dates").EnumerateArray().Any(d=>
+            d.GetProperty("date").GetDateTime().Date==tomorrow.ToDateTime(TimeOnly.MinValue) &&
+            d.GetProperty("time").GetString()=="11:00"),"One occurrence clock stored for "+kind);
+        await Assign(kind,id,new(){ EffectiveFrom=effectiveDay,Repeat=true,WeekdayMask=127,Time="12:00" });
+    }
+    var links = (await plans.GetAsync(default)).PermanentDates!.Where(l=>l.EntryId==permanent).ToList();
+    Check(links.Single(l=>l.Date==today).Time=="10:00" && links.Single(l=>l.Date==tomorrow).Time=="11:00" &&
+        links.Single(l=>l.Date==effectiveDay).Time=="12:00","Permanent list retains previous days and dated clocks");
+    var meeting = new EntryDefinition{ Type="A",Title="Meeting",Time="08:00",EndTime="09:00",IsRecurring=true,IsScheduled=true,WeekdayMask=127 };
+    var meetingId = await entries.SaveAsync(null,new(){CreationToken=Guid.NewGuid(),CalendarVersion=(await entries.ContextAsync(default)).CalendarVersion,Definition=meeting},default);
+    var savedMeeting = await entries.GetAsync(meetingId,null,false,default);
+    meeting.EffectiveFrom=effectiveDay;
+    meeting.Time="14:00";
+    meeting.EndTime="15:00";
+    await entries.SaveAsync(meetingId,new(){ExpectedVersion=savedMeeting.Entry.Version,CalendarVersion=savedMeeting.Context.CalendarVersion,Definition=meeting},default);
+    savedMeeting=await entries.GetAsync(meetingId,null,false,default);
+    var moved=await features.TransferAsync(new(meetingId,tomorrow,tomorrow,"Move",savedMeeting.Entry.Version,savedMeeting.Context.CalendarVersion,Guid.NewGuid(),"10:30","11:30"),default);
+    Check(moved.GetProperty("id").GetInt32()==meetingId,"Clock edit preserves reminder identity");
+    var projected=(await entries.CalendarAsync(today,effectiveDay,default)).Items.Where(i=>i.Id==meetingId).OrderBy(i=>i.Date).ToArray();
+    Check(projected.Select(i=>i.Time?[..5]).SequenceEqual(new[]{"08:00","10:30","14:00"}) &&
+        projected.Select(i=>i.EndTime?[..5]).SequenceEqual(new[]{"09:00","11:30","15:00"}),"Both appointment clocks follow scope");
+    savedMeeting=await entries.GetAsync(meetingId,null,false,default);
+    await entries.ActionAsync(meetingId,new(){Action="HideOccurrence",Date=today,ExpectedVersion=savedMeeting.Entry.Version,CalendarVersion=savedMeeting.Context.CalendarVersion},default);
+    Check(!(await days.BuildAsync(today,default)).Items.Any(i=>i.Kind=="E" && i.Id==meetingId),"Hidden date omitted from reminder projection");
+    Console.WriteLine($"PASS: {count} checks including schedule management.");
+    return;
+}
 var directory=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../Tests/artifacts"));Directory.CreateDirectory(directory);await File.WriteAllTextAsync(Path.Combine(directory,"day-plan-fixture.json"),JsonSerializer.Serialize(new{username=user.UserName,password,routine,list,today}));
 Console.WriteLine($"PASS: {count} timing, conflict, overnight, completion, calendar and owner-isolation checks. Disposable browser fixture prepared.");
 /// <summary>

@@ -12,6 +12,7 @@ const send=(event,status,body,type='application/json')=>cdp('Fetch.fulfillReques
 const version=n=>{const b=Buffer.alloc(8);b.writeBigInt64BE(BigInt(n));return b.toString('base64');};
 const template=()=>({title:'Morning',type:'Regular',start:null,entry:null,savedEntry:null,references:{},copySources:[],nodes:[{key:'r10',kind:'Step',title:'Tea',start:null,children:[],weight:0,sets:3,rest:60},{key:'r11',kind:'Container',title:'Prepare',containerId:5,start:null,children:[{key:'c12',kind:'Step',title:'Keys',start:null,children:[],weight:0,sets:3,rest:60}],weight:0,sets:3,rest:60}]});
 let active=template(),rows=new Map(),counter=1,failPublish=false,uncertainPublish=false,failSave=false,workoutSaves=0;
+let pushHidden=false, pushDevices=[];
 let settingsSaved=false,settingsFailure=false,renameFailure=false,todoTitle="Phone dentist",listDate=null;
 let referenceFailure=false,scheduleFailure=false;
 let tourFixture=false, tourCheckFailure=false, tourHabitFailure=false, hintFixture=false, estimateFixture=false, lastEstimateQuery=null;
@@ -43,7 +44,34 @@ async function serve(event){
  const url=new URL(event.request.url),p=url.pathname,body=event.request.postData?JSON.parse(event.request.postData):null;
  if(url.origin!==base)return cdp('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'});
  if(p==='/Demo/Status'||p==='/Demo/Activity')return send(event,200,{endsAtUtc:new Date(Date.now()+1800000).toISOString(),expiresAtUtc:new Date(Date.now()+7200000).toISOString()});
- if(body)writes.push({path:p,body});
+ if(body && body.action!=="editor")writes.push({path:p,body});
+ if(p==='/Plans/Reminders')return send(event,200,{enabled:true,devices:pushDevices,rules:[],hideDetails:pushHidden,publicKey:'AQID'});
+ if(p==='/Plans/UpdateReminder'){
+  if(body.action==='editor')return send(event,200,{today:context.today,max:context.maxDate,plan:{
+   kind:body.kind,id:body.id,origin:body.target||context.today,scheduled:true,start:body.id===8?630:540,hasItems:body.id!==8,items:[
+    {path:'root/r1/a',parents:['Morning'],title:'Breakfast',minute:540},
+    {path:'root/r1/b',parents:['Morning'],title:'Tea',minute:540},
+    {path:'root/c',parents:[],title:'Wash up',minute:null,after:true}]}});
+  if(body.action==='preview')return send(event,200,{origin:body.target,scheduled:true,notices:[
+    {slot:body.target+'T09:00:00',title:'2 items · Morning',body:'Breakfast, Tea',count:2}]});
+  if(body.action==='privacy')pushHidden=body.hideDetails;
+  if(body.action==='subscribe')pushDevices=[body.endpoint];
+  if(body.action==='unsubscribe')pushDevices=[];
+  if(body.action==='test')return send(event,200,{accepted:pushDevices.includes(body.endpoint)});
+  return send(event,200,{enabled:true,devices:pushDevices,rules:[body]});
+ }
+ if(p==='/Routines/Search'&&(url.searchParams.has('library')||url.searchParams.has('Name')))return send(event,200,page(url.searchParams.get('page')==='2'?'library-more':'library'),'text/html');
+ if(p==='/Todos/Search'&&url.searchParams.has('library'))return send(event,200,page('todo-library'),'text/html');
+ if(p==='/Entries/Search'&&url.searchParams.has('library'))return send(event,200,{context,items:[{id:13,title:'Last list',type:'O',isActive:true}],totalPages:2,totalCount:13,pageNumber:2});
+ if(p==='/Schedule/Day')return send(event,200,page('edit-day'),'text/html');
+ if(p==='/Entries/Search' && url.searchParams.get('start')===context.today){
+  const type=url.searchParams.get('type')==='A'?'A':'R';
+  return send(event,200,{context,items:[8,9].map(id=>({id,type,title:'Scheduled item '+id,date:context.today,isRecurring:true,isScheduled:true})),totalPages:1,totalCount:2,pageNumber:1});
+ }
+ if(p==='/Entries/Data/8')return send(event,200,{context,entry:{id:8,version:version(1),type:'A',title:'Check-in',isRecurring:true,isScheduled:true,weekdayMask:2,sameTimeEveryDay:true,time:'09:00',endTime:'09:30',dates:[{date:context.today,overrideTime:true,isIncluded:true,time:'10:30',endTime:'11:00'}],times:[],items:[]}});
+ if(p==='/Entries/Save')return send(event,200,{id:8});
+ if(p==='/Plans/Transfer'||p==='/Entries/Save/8')return send(event,200,{saved:true});
+ if(p==='/Entries/Search')return send(event,200,{context,items:[],totalPages:1,totalCount:0,pageNumber:1});
  if(p==='/Entries/Context')return send(event,200,context);
  if(p==='/Schedule')return send(event,200,page('calendar'),'text/html');
  if(p==='/Routines/Picker')return send(event,200,{items:[{id:1,name:'Morning',typeCode:'Regular',createdOnUtc:'2026-11-01T00:00:00Z'}],totalPages:1});
@@ -67,7 +95,7 @@ async function serve(event){
    data.days[0].historyStatus=lastEstimateQuery==='true'?'Estimated':'Unavailable';data.days[0].canEdit=false;
    return send(event,200,data);
   }
-  return send(event,200,{...context,month:'2026-11-01',days:[],managedRoutines:[],settings:{bankHolidayRegion:'scotland',bankHolidaysAreDaysOff:settingsSaved,version:version(1)}});
+  return send(event,200,{...JSON.parse(page('calendar').match(/id="schedule-data">([\s\S]*?)<\/script>/)[1]),settings:{bankHolidayRegion:'scotland',bankHolidaysAreDaysOff:settingsSaved,version:version(1)}});
  }
  if(p==='/Plans/Rename'){
   if(renameFailure)return send(event,409,{detail:'Resume or discard the open editing draft.'});
@@ -87,10 +115,15 @@ async function serve(event){
  if(p==='/Plans/Day')return send(event,200,page('day-plan'),'text/html');
  if(p==='/Plans/Data'){
   const date=url.searchParams.get('date')||context.today;
-  return send(event,200,{...context,date,items:date===context.today?dayItems:[]});
+  return send(event,200,{...context,date,items:date===context.today?dayItems:date==='2026-11-26'?[{key:'app',kind:'E',type:'Appointment / event',title:'Next event',origin:date,canCheck:true,isLocked:true,url:'/Schedule/Day'}]:[]});
  }
  if(p==='/Plans/Check')return tourCheckFailure?send(event,409,{detail:'Check rejected'}):send(event,200,{saved:true});
  if(p==='/Plans/Workout')return send(event,200,{id:1});
+ if(p==='/Plans/Assignment'&&url.searchParams.get('id')==='8')return send(event,200,{title:'Check-in',version:version(1),calendarVersion:context.calendarVersion,type:'A',isScheduled:true,schedule:{repeat:true,weekdayMask:2,sameTimeEveryDay:true,time:'09:00',endTime:'09:30',dates:[{date:context.today,overrideTime:true,isIncluded:true,time:'10:30',endTime:'11:00'}],times:[]}});
+ if(p==='/Plans/Assignment'&&url.searchParams.get('id')==='66')return send(event,200,{title:'Timed routine',version:version(1),calendarVersion:context.calendarVersion,type:'Regular',
+  timing:{start:420,end:480,containers:[{key:'r2',title:'Breakfast',start:450,end:480}]},
+  schedule:{repeat:true,weekdayMask:127,sameTimeEveryDay:true,times:[],dates:[]}});
+ if(p==='/Plans/SaveAssignment'&&body.id===66)return send(event,200,{saved:true});
  if(p==='/Plans/Assignment'&&url.searchParams.get('id')==='2')return send(event,200,{title:'Shopping checklist',version:version(1),calendarVersion:context.calendarVersion,type:'R',isScheduled:false,schedule:{repeat:false,sameTimeEveryDay:true,times:[],dates:[]}});
  if(p==='/Plans/Assignment'&&url.searchParams.get('id')==='3')return send(event,200,{title:'Reading list',version:version(1),calendarVersion:context.calendarVersion,type:'P',isScheduled:false,schedule:assignment});
  if(p==='/Plans/Assignment')return send(event,200,{title:'Phone dentist',version:version(1),calendarVersion:context.calendarVersion,type:'T',schedule:assignment});
@@ -108,6 +141,11 @@ async function serve(event){
   if(draft?.state!=='Open'||draft.version!==body.draftVersion)return send(event,409,{detail:'Draft changed.'});
   draft.state='Discarded';return send(event,200,{saved:true});
  }
+ if(p==='/Habits/Month'&&url.searchParams.get('month')==='12')return send(event,200,{...habitPage,today:'2026-12-10',editableFrom:'2026-12-05',
+  book:{...habitPage.book,id:'44444444-4444-4444-8444-444444444444',month:'2026-12-01',version:null,records:[],definitions:[]}});
+ if(p==='/Habits/SetupSources')return send(event,200,{months:[{id:'source',month:'2026-11-01',version:version(1),
+  habits:[{title:'Pages',kind:'number'},{title:'Walk',kind:'success'}],earlier:[{id:'early',title:'Early habit',kind:'success'}]}]});
+ if(p==='/Habits/Save'&&body.importMonthId)return send(event,200,habitPage);
  if(p==='/Habits/Month')return send(event,200,habitPage);
  if(p.startsWith('/Habits/Record/'))return tourHabitFailure?send(event,409,{detail:'Record rejected'}):send(event,200,habitPage);
  if(p==='/Habits/Options')return send(event,200,{entries:[],exercises:[]});
@@ -159,6 +197,13 @@ async function serve(event){
  if(p==='/Todos/Create')return send(event,200,page('todos'),'text/html');
  if(p==='/Routines/Create')return send(event,200,page('routine-create'),'text/html');
  if(p==='/Drafts/Edit')return send(event,200,page('draft',{id:url.searchParams.get('id'),kind:url.searchParams.get('kind')||'R',sourceId:url.searchParams.has('sourceId')?Number(url.searchParams.get('sourceId')):null,type:url.searchParams.get('type'),returnUrl:'/Routines/Search'}),'text/html');
+ if(p==='/Workouts/Previous')return send(event,200,page('history'),'text/html');
+ if(p==='/Workouts/Search' && url.searchParams.has('page')){
+  const pageNumber=Number(url.searchParams.get('page'));
+  return send(event,200,{pageNumber,totalPages:2,totalCount:11,items:Array.from({length:pageNumber===1?10:1},(_,i)=>({
+   id:1+i,localDate:context.today,title:i===0?'Long'+('workout'.repeat(20)):'Quick workout',linkedRoutineName:'Legs '+('test'.repeat(16)),startedAtUtc:'2026-11-24T09:00:00Z',finishedAtUtc:'2026-11-24T10:00:00Z',isFinalized:true
+  }))});
+ }
  if(p==='/Workouts/Log/1')return send(event,200,workoutHtml.replace(/(id="workout-bootstrap">)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(workout)+'$2'),'text/html');
  if(['/Routines/Details/1','/Routines/Search','/Todos/Details/1'].includes(p))return send(event,200,'<html><body id="destination">Saved destination</body></html>','text/html');
  const file=path.join(web,...p.split('/').filter(Boolean));if(fs.existsSync(file)&&fs.statSync(file).isFile())return send(event,200,fs.readFileSync(file,'utf8'),p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.svg')?'image/svg+xml':'text/plain');
@@ -194,8 +239,31 @@ async function run(){
  check(await js('document.querySelector("#draft-content [data-schedule]")'),null,'Creation page scheduling controls stay inside the modal');
  await click('[data-edit-schedule]');
  await until('document.querySelector(".entry-dialog[open] [data-schedule=repeat]")');
+ check(await js('document.querySelector(".entry-dialog").textContent.includes("Push reminders")'),true,'New draft explains when push reminders become available');
+ await click('[data-schedule=calendar]');
+ await click('[data-day="2026-11-27"]');await click('[data-schedule=next]');
+ await click('[data-day="2026-12-02"]');await click('[data-schedule=prev]');
+ check(await js('[...document.querySelectorAll(".schedule-month [aria-pressed=true]")].map(b=>b.dataset.day)'),[context.today,'2026-11-27'],'Selected dates survive month changes');
+ await click('[data-schedule=calendarDone]');
+ check(await js('document.querySelectorAll("[data-link-date]").length'),3,'Use dates returns both months');
+ await click('[data-link-date="2026-11-27"] [data-remove-link]');await click('[data-link-date="2026-12-02"] [data-remove-link]');
+ await click('[data-open=rulePage]');
  await click('[data-schedule=repeat]');await click('[data-entry-bit="1"]');
- await screenshot('schedule-modal-desktop');
+ await click('[data-field=kind]');await input('[data-field=kind]','W');
+ await click('[data-match=A]');
+ check(await js('document.querySelector("[data-field=mode]").value'),'A','Either combines weekdays and category');
+ await click('[data-match=O]');
+ await input('[data-field=kind]','');
+ await click('[data-schedule=rulePageDone]');
+ await click('[data-open=clocks]');
+ await input('[data-schedule=style]','gradual');
+ await input('[data-schedule=time]','08:00');
+ await input('[data-schedule=frequency]','2');
+ await input('[data-schedule=limit]','07:40');
+ check(await js('document.querySelector("[data-schedule=example]").textContent.includes("07:40")'),true,'Preview stops on the chosen limit');
+ await screenshot('schedule-gradual');
+ await input('[data-schedule=style]','fixed');await input('[data-schedule=time]','');
+ await click('[data-schedule=clocksDone]');await screenshot('schedule-modal-desktop');
  await new Promise(resolve=>setTimeout(resolve,750));
  check([...rows.values()].find(r=>r.kind==='E').working.schedule,undefined,'Modal edits do not autosave into the item before Save schedule');
  await pointerClick('.entry-dialog [data-entry-close]');
@@ -218,8 +286,22 @@ async function run(){
   check(await js('document.querySelector("#draft-content [data-schedule]")'),null,'Scheduling stays modal on '+route);
   await pointerClick('[data-edit-schedule]');
   await until('document.querySelector(".entry-dialog[open] [data-schedule=time]")');
+  if(route.includes('sourceId='))await until('document.querySelector(".plan-reminder [data-mode]")');
+  check(await js('!!document.querySelector(".plan-reminder")'),true,'Schedule includes reminder setup on '+route);
   check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'Scheduling fits the phone on '+route);
-  if(route==='/Drafts/Edit?kind=R&sourceId=1')await screenshot('schedule-modal-mobile');
+  if(route==='/Drafts/Edit?kind=R&sourceId=1'){
+   await screenshot('schedule-modal-mobile');
+   await click('[data-schedule=calendar]');
+   await screenshot('schedule-picker-mobile');
+   check(await js('document.querySelector(".entry-dialog").scrollWidth<=document.querySelector(".entry-dialog").clientWidth+1'),true,'Mobile picker fits');
+   await click('[data-schedule=back]');
+   await click('[data-open=rulePage]');
+   await click('[data-schedule=repeat]');
+   await click('[data-entry-bit="1"]');
+   await screenshot('schedule-repeat-mobile');
+   await click('[data-schedule=repeat]');
+   await click('[data-schedule=rulePageDone]');
+  }
   await input('.entry-dialog [data-schedule=time]','07:45');
   await pointerClick('.entry-dialog [data-entry-close]');
   await until('document.querySelector(".entry-dialog h2").textContent==="Discard unsaved changes?"');
@@ -243,14 +325,41 @@ async function run(){
  await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');
  await js('PlannerSchedule.open("E",1,{occurrence:"2026-11-25"})');
  await until('document.querySelector(".entry-dialog [data-schedule=scope]")');
- check(await js('document.querySelector(".entry-dialog [data-schedule=rows] input").value'),'10:00','Occurrence prefills date-specific time');
- await input('.entry-dialog [data-schedule=rows] input','11:20');
+ check(await js('document.querySelector(".entry-dialog [data-schedule=rows] input[type=time]").value'),'10:00','Occurrence prefills date-specific time');
+ await input('.entry-dialog [data-schedule=rows] input[type=time]','11:20');
  await click('.entry-dialog [type=submit]');
  await until('!document.querySelector(".entry-dialog").open');
  const scheduled=writes.filter(request=>request.path==='/Plans/SaveAssignment');
  check(scheduled.length,1,'Explicit schedule save submits one assignment');
  check(scheduled[0].body.schedule.onlyOccurrence,'2026-11-25','Standalone editor applies only the dated occurrence');
- check(scheduled[0].body.schedule.dates,[{date:'2026-11-25',isIncluded:true,overrideTime:true,time:'11:20'}],'One-occurrence save leaves unrelated dates out of the mutation');
+ check(scheduled[0].body.schedule.dates,[{date:'2026-11-25',isIncluded:true,overrideTime:true,time:'11:20',endTime:null}],'One-occurrence save leaves unrelated dates out of the mutation');
+ await js('PlannerSchedule.open("R",66,{occurrence:"2026-11-25"})');
+ await until('document.querySelector(".entry-dialog [data-containers] input")');
+ check(await js('document.querySelector(".entry-dialog [data-schedule=rows] input[type=time]").value'),'07:00','Inherited start displayed on occurrence');
+ await input('.entry-dialog [data-schedule=rows] input[type=time]','23:45');
+ await input('.entry-dialog [data-containers] input','15');
+ check(await js('document.querySelector(".entry-dialog [data-warning]").textContent.includes("midnight")'),true,'Warn before shifting past midnight');
+ await click('.entry-dialog [data-containers]');await click('.entry-dialog [data-anchor] ~ button');
+ check(await js('document.querySelector(".entry-dialog [data-schedule=rows] input[type=time]").value'),'07:00','Reset restores inherited time');
+ check(await js('document.querySelector(".entry-dialog [data-containers] input").value'),'0','Reset clears container offset');
+ await input('.entry-dialog [data-schedule=rows] input[type=time]','08:30');
+ await input('.entry-dialog [data-containers] input','10');
+ await click('.entry-dialog [type=submit]');
+ await until('!document.querySelector(".entry-dialog").open');
+ const routineChange=writes.filter(w=>w.path==='/Plans/SaveAssignment').at(-1).body.schedule;
+ check(routineChange.onlyOccurrence,'2026-11-25','Routine timing is scoped to one occurrence');
+ check(routineChange.containerShifts,[{key:'r2',minutes:10,single:true,from:'2026-11-25'}],'Container adjustment stays local to this date');
+ const seriesChange=await js(`(()=>{
+   const holder=document.createElement("div");
+   const editor=PlannerSchedule.mount(holder,{repeat:true,weekdayMask:127,sameTimeEveryDay:true,time:"08:00",times:[],
+    dates:["2026-11-25","2026-11-26"].map(date=>({date,isIncluded:true,overrideTime:true,time:"11:00"}))},
+    {today:"2026-11-24",maxDate:"2026-12-01"},{kind:"R",series:true,occurrence:"2026-11-25",timing:{start:420,end:480,containers:[]}});
+   const scope=holder.querySelector("[data-schedule=scope]");scope.value="series";scope.dispatchEvent(new Event("change",{bubbles:true}));
+   const time=holder.querySelector("[data-schedule=time]");time.value="09:15";time.dispatchEvent(new Event("input",{bubbles:true}));
+   return editor.read();
+ })()`);
+ check([seriesChange.effectiveFrom,seriesChange.time,...seriesChange.dates.map(d=>d.overrideTime)],['2026-11-25','09:15',false,true],'Series starts on the selected date and keeps later exceptions');
+
  await freshDraft();
  check(await js('document.querySelector("[data-add-link]").textContent'),'+ Add linked routine','Linked routine Add button matches the other Add actions');
  await input('#draft-name','Morning revised');await input('#draft-title-c12','Wallet');
@@ -309,6 +418,34 @@ async function run(){
  await new Promise(resolve=>setTimeout(resolve,200));
  check(await js('Number(document.querySelector("#cardio-distance").value)'),held,'Releasing stops distance repeat');
  await visit('/Settings','document.querySelector("#settings-form").onsubmit');
+ await until('!document.querySelector("[data-push-privacy]").hidden');
+ check(await js('document.querySelector("#push-private").checked'),false,'Show plan details by default');
+ await click('#push-private');
+ await until('document.querySelector("#push-private").checked && !document.querySelector("#push-private").disabled');
+ check(pushHidden,true,'Privacy preference sent');
+ await visit('/Settings','document.querySelector("#push-private")?.checked');
+ check(await js('document.querySelectorAll(".push-help").length'),3,'Mobile setup and troubleshooting instructions');
+ await js(`Object.defineProperty(navigator,"userAgent",{configurable:true,value:"iPhone"});
+     window.dispatchEvent(new Event("focus"))`);
+ await until('document.querySelector("[data-push-ios]").open && document.querySelector("[data-push-toggle]").hidden');
+ await js(`Object.defineProperty(navigator,"standalone",{value:true});
+     window.Notification={permission:"denied",requestPermission:async()=>Notification.permission="granted"};
+     window.PushManager=function(){};
+     const simulated={endpoint:"https://fcm.googleapis.com/test",toJSON:()=>({keys:{auth:"sample",p256dh:"sample"}}),unsubscribe:async()=>{window.localSub=null;}};
+     const registration={pushManager:{getSubscription:async()=>window.localSub,subscribe:async()=>window.localSub=simulated}};
+     Object.defineProperty(navigator,"serviceWorker",{value:{getRegistration:async()=>registration,register:async()=>registration,ready:Promise.resolve(registration)}});
+     window.dispatchEvent(new Event("focus"))`);
+ await until('document.querySelector("[data-push-state]").textContent.includes("blocked")');
+ await js('Notification.permission="default";window.dispatchEvent(new Event("focus"))');
+ await until('!document.querySelector("[data-push-toggle]").hidden');
+ await click('[data-push-toggle]');
+ await until('!document.querySelector("[data-push-test]").hidden && !document.querySelector("[data-push-test]").disabled');
+ await click('[data-push-test]');
+ await until('document.querySelector("[data-push-feedback]").textContent.includes("accepted") && !document.querySelector("[data-push-test]").disabled');
+ check(writes.at(-1).body.action,"test","Test targets current browser without editing plans");
+ await click('[data-push-toggle]');
+ await until('document.querySelector("[data-push-state]").textContent.includes("Permission granted")');
+ check(pushDevices.length,0,"Disabling removes subscription even with permission granted");
  await click('#bank-days-off');await click('#settings-form [type=submit]');
  await until('document.querySelector("#settings-save-state").textContent==="All changes saved."');
  check(settingsSaved,true,'Bank holiday preference saves in Settings');
@@ -347,7 +484,8 @@ async function run(){
  await click('.entry-dialog [type=submit]');
  await until('new URLSearchParams(location.search).get("date")==="2026-11-26" && document.querySelector("[data-check]:not(:checked):not(:disabled)")');
  check(listDate,'2026-11-26','Scheduling a completed reusable list opens the new unchecked occurrence');
- await visit('/Plans/Day','document.querySelectorAll(".plan-card").length===3');
+ await visit('/Plans/Day?date=2026-11-24&item=e2','document.querySelectorAll(".plan-card").length===3');
+ check(await js('document.querySelector(".reminder-target")?.dataset.planItem'),"e2","A notification highlights its Day Plan card");
  check(await js('document.querySelectorAll(".plan-card-check").length'),1,'Only the tickable card reserves checkbox space');
  check(await js('document.querySelector("#plan-status").textContent'),'','No remaining/completed summary');
  check(await js('document.querySelector(".plan-type-gym").textContent.includes("Gym routine")'),true,'Gym card has a type label');
@@ -358,11 +496,21 @@ async function run(){
  await visit('/Habits/Log?year=2026&month=11','document.querySelectorAll("[data-cell-habit]").length>3');
  check(await js('document.querySelector(`[data-cell-habit=number][data-date="2026-11-23"] button`).getAttribute("aria-label").startsWith("Read (")'),true,'Earlier cell retains earlier definition name');
  check(await js('document.querySelector(`[data-cell-habit=number][data-date="2026-11-24"] button`).getAttribute("aria-label").startsWith("Pages read (")'),true,'Effective date uses changed name');
- check(await js('document.querySelector(`[data-cell-habit=added][data-date="2026-11-23"]`).textContent'),'—','Added habit is not previously missed');
+ check(await js('[19,20,21,22,23,24].every(day=>document.querySelector(`[data-cell-habit=added][data-date="2026-11-${day}"] button`))'),true,'Late addition accepts today and all five previous days');
+ check(await js('!!document.querySelector(`[data-cell-habit=added][data-date="2026-11-18"] button`)'),false,'Before the five day window stays locked');
+ await click('[data-cell-habit=added][data-date="2026-11-19"] button');
+ await click('.habit-cell-menu [data-value=Y]');
+ await until('!document.querySelector(".habit-cell-menu")');
+ check(writes.filter(w=>w.path.startsWith('/Habits/Record/')).at(-1).body.date,'2026-11-19','Oldest correction sends the right date');
  check(await js('document.querySelector(`[data-cell-habit=retired][data-date="2026-11-20"]`).textContent'),'—','Retired habit stops at exclusive boundary');
  check(await js('document.querySelector(`[data-cell-habit=retired][data-date="2026-11-19"]`).textContent'),'22:00','Earlier retired-habit record is retained');
  check(await js('document.querySelector(`[data-cell-habit=automatic][data-date="2026-11-23"] button`).title.includes("workout")'),true,'Earlier automatic conditions remain readable');
  check(await js('document.querySelector(`[data-cell-habit=automatic][data-date="2026-11-24"] button`).title.includes("over 20")'),true,'Changed threshold applies from effective date');
+ check(await js('document.querySelector("#habit-range").textContent'),'Editable 19–24 Nov','Short editable window');
+ check(await js('document.querySelector("#habit-add").hidden && !document.querySelector(".habit-range").open'),true,'View mode hides extra controls and guidance');
+ await click('.habit-range summary');
+ check(await js('document.querySelector("#habit-edit-window").textContent.includes("Europe/London")'),true,'Time zone remains available');
+ await click('.habit-range summary');
  const left=await js('document.querySelector(".habit-layout-toolbar").getBoundingClientRect().left');
  check(await js('document.querySelector(".habit-grid thead th").textContent==="Day" && document.querySelector(".habit-grid thead th:nth-child(2)").textContent.includes("Pages read") && document.querySelector(".habit-grid tbody tr:nth-child(2) th").textContent.startsWith("2")'),true,'Days remain down the side and habits across the top');
  check(await js('document.querySelector("[data-cell-habit=outside]").textContent==="\u2014" && !document.querySelector("#habit-manage")'),true,'Inactive habit stays in the existing grid with no management section');
@@ -407,6 +555,11 @@ async function run(){
  check(await js('(()=>{const label=document.querySelector("label[for=habit-auto]").getBoundingClientRect(),help=document.querySelector("[data-planner-help=automatic]").getBoundingClientRect();return help.left>=label.right&&help.top<label.bottom&&help.right<=innerWidth;})()'),true,'Automatic habit help stays alongside wrapped text on a narrow phone');
  await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
  await click('#habit-dialog [data-cancel]');
+ await visit('/Habits/Log?year=2026&month=12','document.querySelector("#habit-import")?.checkVisibility()');
+ await click('#habit-import');await until('document.querySelector("#habit-source-preview [data-earlier]")');
+ check(await js('[...document.querySelectorAll("#habit-source-preview li")].map(el=>el.firstChild.textContent.trim())'),['Pages','Walk'],'Unlogged habits are visible in a new month preview');
+ await click('[data-earlier]');await click('#habit-use-setup');await until('!document.querySelector("#habit-dialog").open');
+ check(writes.filter(w=>w.path==='/Habits/Save'&&w.body.importMonthId).at(-1).body.importEarlierHabitIds,['early'],'Earlier habits are included on request');
  await visit('/Routines/Details/3','document.querySelector("[data-edit-routine-empty]")');
  await cdp('DOM.enable');await cdp('CSS.enable');
  const {root:navDocument}=await cdp('DOM.getDocument');
@@ -442,6 +595,26 @@ async function run(){
  await pointerClick('#todo-edit-empty');
  await until('location.pathname==="/Drafts/Edit"&&document.querySelector("#draft-name")');
  check(await js('document.querySelector("#draft-content h1").textContent'),'Reading list','Empty list action opens its edit draft');
+ await freshDraft();
+ // Separate same-origin browsing contexts exercise real storage events.
+ await js('(()=>{const f=document.createElement("iframe");f.id="other";f.src="/Drafts/Edit?kind=R&sourceId=67";document.body.append(f)})()');
+ await until('document.querySelector("#other").contentDocument.querySelector("#draft-name")');
+ await click('[data-draft-key=r11] .draft-copy');
+ await until('document.querySelector("#other").contentDocument.querySelector("[data-paste]:not([hidden])")');
+ await js('document.querySelector("#other").contentDocument.querySelector("#draft-content > .draft-node-actions [data-paste]").click()');
+ await until('document.querySelector("#other").contentDocument.querySelector("#draft-status").textContent.startsWith("Draft saved")');
+ const pasted=[...rows.values()].find(r=>r.sourceId===67).working.nodes.at(-1);
+ check(pasted.title,'Prepare','Copied container appears in another open routine');
+ check(pasted.key!=='r11'&&pasted.children[0].key!=='c12'&&pasted.children[0].title==='Keys',true,'Paste gives nested steps independent identities');
+ await click('[data-clear-copy]');
+ await until('document.querySelector("#other").contentDocument.querySelector("[data-paste]").hidden');
+ await js('document.querySelector("#other").remove()');
+ await input('#draft-time-c12','07:20');
+ check(await js('document.querySelector("#draft-time-r11").value'),'07:20','Container inherits the time of its first timed step');
+ await input('#draft-time-r11','08:35');
+ check(await js('document.querySelector("#draft-time-c12").value'),'08:35','Moving a container moves its child');
+ check(await js('document.querySelector("#draft-time-r10").value'),'','Untimed sibling remains untimed');
+ await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');
  await freshDraft();
  check(await js('document.querySelector("#draft-day-r10").selectedOptions[0].textContent'),'Same day','Routine timing shows Same day directly on the card');
  check(await js('document.querySelector("#draft-time-r10").checkVisibility()'),true,'Routine timing is visible without a disclosure');
@@ -505,10 +678,10 @@ async function run(){
  check(await js('document.activeElement.matches("[data-add-item]")&&document.activeElement.closest("[data-draft-key]").dataset.draftKey==="r11"'),true,'Removing the last nested item focuses its own container Add control');
  await visit('/Todos/Details/3','document.querySelector("[data-todo-title]")');
  await js('PlannerSchedule.open("E",3)');
- await until('document.querySelector(".entry-dialog [data-schedule=rows] input")');
- check(await js('document.querySelector(".entry-dialog h2").textContent'),'Schedule reminders','Permanent-list links use the reminder dialog');
+ await until('document.querySelector(".entry-dialog [data-schedule=rows] input[type=time]")');
+ check(await js('document.querySelector(".entry-dialog h2").textContent'),'Edit schedule','Permanent-list links use the schedule dialog');
  const originalLinks=structuredClone(assignment.dates);
- await input('[data-link-date="2026-11-25"] input','11:30');
+ await input('[data-link-date="2026-11-25"] input[type=time]','11:30');
  check(await js(`document.querySelector('[data-link-date="2026-11-25"] [data-remove-link]').getAttribute("aria-label").includes("11:30")`),true,'Date removal label includes the changed time');
  await pointerClick('[data-link-date="2026-11-25"] [data-remove-link]');
  check(await js('document.querySelectorAll("[data-schedule=rows] tr").length'),1,'Removing an independent reminder retains the other date');
@@ -581,8 +754,54 @@ async function run(){
  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
 
  await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
+ for(const [route,selector,total] of [['Routines','#library-more',24],['Todos','#todo-search-pages',13]]){
+  await visit('/'+route+'/Search?library=true','document.querySelectorAll(".library-grid a").length===12');
+  for(const [width,count] of [[390,1],[760,2],[1024,3],[1365,4]]){
+   await cdp('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+   check(await js('getComputedStyle(document.querySelector(".library-grid")).gridTemplateColumns.split(" ").length'),count,route+' grid at '+width);
+  }
+  await click(selector+' button');
+  await until('document.querySelectorAll(".library-grid a").length==='+total);
+  check(await js('document.querySelector("'+selector+'").hidden'),true,route+' appends and hides Load more at end');
+  const searchField=route==='Routines'?'#Name':'#todo-search-name';
+  await js('document.querySelector("'+searchField+'").focus()');
+  await input(searchField,'first');await input(searchField,'latest');
+  await until('location.search.includes("latest")');
+  check(await js('document.activeElement.id'),searchField.slice(1),route+' live search keeps focus');
+  check(await js('document.querySelectorAll(".library-grid a").length'),route==='Routines'?12:0,route+' restarts at first page');
+
+ }
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+ await visit('/Workouts/Previous?kind=strength','document.querySelectorAll(".session-history-table tbody tr").length===10');
+ const leftHistory=await js('document.querySelector(".workout-history-heading").getBoundingClientRect().left');
+ await click('#history-pages .page-item:last-child button');
+ await until('document.querySelectorAll(".session-history-table tbody tr").length===1');
+ check(await js('document.querySelector(".workout-history-heading").getBoundingClientRect().left'),leftHistory,'Shorter history pages stay aligned');
+ for(const width of [320,390,768,1024]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:true});
+  check(await js('document.documentElement.scrollWidth<=innerWidth+1 && document.querySelector(".session-history-scroll").scrollWidth<=document.querySelector(".session-history-scroll").clientWidth+1'),true,'Long training names wrap at '+width);
+  if(width===320)await screenshot('history-phone');
+ }
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
  await js('localStorage.removeItem("planner.schedule.history-estimates.v1")');
  await visit('/Schedule','document.querySelectorAll("#calendar-grid .calendar-day").length===42&&document.querySelector(".calendar-entry-chip")');
+ const colours=await js(`(()=>{
+  const holder=document.body.appendChild(document.createElement('div'));
+  const groups=[
+   ['routine-card routine-card--regular','routine-chip regular','plan-card plan-type-routine'],
+   ['routine-card routine-card--gym','routine-chip gym','plan-card plan-type-gym'],
+   ['todo-card todo-card-S','day-entry-card type-S','calendar-entry-chip type-T','plan-card plan-type-todo plan-type-single'],
+   ['todo-card todo-card-O','day-entry-card type-R','calendar-entry-chip type-O','plan-card plan-type-todo plan-type-list'],
+   ['todo-card todo-card-P','day-entry-card type-P','calendar-entry-chip type-P','plan-card plan-type-todo plan-type-permanent'],
+   ['day-entry-card type-A','calendar-entry-chip type-A','plan-card plan-type-event']
+  ].map(group=>group.map(cls=>{
+   const el=holder.appendChild(document.createElement('div'));el.className=cls;
+   const style=getComputedStyle(el);return [style.backgroundColor,style.borderLeftColor];
+  }));
+  holder.remove();return groups;
+ })()`);
+ for(const group of colours)for(const colour of group.slice(1))check(colour,group[0],'Plan colours match across views');
+ for(const index of [0,1])check(new Set(colours.map(group=>group[0][index])).size,6,'Six distinct plan colours');
  const cells=await js(`[...document.querySelectorAll("#calendar-grid .calendar-day")].map(cell=>({
   plans:cell.querySelectorAll(".routine-chip,.calendar-entry-chip").length,
   more:cell.querySelector(".more-routines")?.textContent||"",height:cell.getBoundingClientRect().height,
@@ -593,9 +812,76 @@ async function run(){
  check(cells[2].label.includes('6 plans'),true,'Accessible day labels retain the full plan count');
  check(Math.max(...cells.map(cell=>cell.height))-Math.min(...cells.map(cell=>cell.height))<1.5,true,'Busy first week, today and bank holidays use equal-height rows');
  await screenshot('calendar-desktop');
+ for(const group of ['todos','A']){
+  await click('[data-manage-entries="'+group+'"]');
+  await until('document.querySelector(".entry-manager-list")?.textContent.includes("scheduled")');
+  check(await js('document.querySelector(".entry-dialog").offsetHeight<440'),true,'Short empty manager for '+group);
+  check(await js('document.querySelector(".entry-manager-actions .btn-primary").textContent.startsWith("+ Add existing")'),true,'Existing item is primary for '+group);
+  check(await js('document.querySelector(".entry-manager-pages").hidden && document.querySelector("[data-entry-manager-search]").hidden'),true,'No filler pagination or empty search');
+  await click('.entry-dialog .btn-close');
+ }
  await click('#manage-routines');
+ check(await js('getComputedStyle([...document.querySelectorAll(".managed-routine")].at(-1)).borderBottomWidth'),'0px','Only footer draws the divider after routines');
  await click('[data-edit-rule="1"]');
  await until('document.querySelector("[data-schedule=repeat]")');
+ await click('[data-open=alerts]');
+ await until('document.querySelector(".plan-reminder [data-mode]")');
+ for(const width of [1365,320]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});
+  check(await js('[...document.querySelectorAll(".plan-reminder .reminder-scope label")].every(l=>l.offsetWidth>=150&&l.offsetHeight<100)'),true,'Reminder fields have room at '+width);
+  check(await js('document.querySelector(".plan-reminder").scrollWidth<=document.querySelector(".plan-reminder").clientWidth+1'),true,'No horizontal reminder overflow at '+width);
+ }
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:900,deviceScaleFactor:1,mobile:false});
+ await input('.plan-reminder [data-when] select','clock');
+ await input('.plan-reminder [data-when] input[type=time]','08:15');
+ const beforeDone=writes.length;
+ await click('[data-schedule=alertsDone]');
+ check(writes.length,beforeDone,'Done stages reminder changes without a write');
+ await click('[data-open=clocks]');await input('[data-schedule=time]','09:45');await click('[data-schedule=clocksDone]');
+ await click('.entry-dialog [type=submit]');
+ await until('!document.querySelector(".entry-dialog").open');
+ check(writes.filter(w=>w.path==='/Plans/SaveAssignment').at(-1).body.schedule.time,'09:45','One save commits schedule before staged reminders');
+ check(writes.at(-1).body,{action:'save',kind:'R',id:1,target:context.today,date:null,future:false,mode:'whole',time:'08:15:00',before:null},'Final save applies the staged reminder');
+ await js('PlannerReminders.afterSave("R",1,true,()=>{})');
+ await until('document.querySelector(".plan-reminder [data-save]")');
+ await input('.plan-reminder [data-mode]','timed');
+ await click('.plan-reminder [data-start]');
+ await click('.plan-reminder [data-preview]');
+ await until('document.querySelector(".plan-reminder [data-results]").textContent.includes("Breakfast, Tea")');
+ await js('document.querySelector(".plan-reminder [data-results]").scrollIntoView({block:"end"})');
+ await screenshot('reminder-preview');
+ check(writes.at(-1).body.includeStart && writes.at(-1).body.before===0,true,'Preview groups a coinciding start and timed items');
+ await input('.plan-reminder [data-when] select','custom');
+ await input('.plan-reminder [data-when] input[inputmode]','12');
+ await click('.plan-reminder [data-save]');
+ await until('document.querySelector(".plan-reminder [role=status]").textContent.includes("saved")');
+ check(writes.at(-1).body.before,12,'Custom advance on every timed item');
+ await input('.plan-reminder [data-scope]','one');
+ await input('.plan-reminder [data-mode]','selected');
+ await click('.plan-reminder summary input');
+ check(await js('document.querySelectorAll(".reminder-row input:checked").length'),2,'Select nested items together');
+ await click('.plan-reminder [data-picker] > .reminder-row input');
+ await click('.plan-reminder [data-save]');
+ check(await js('document.querySelector(".plan-reminder [role=status]").textContent.includes("specific time")'),true,'Require a clock for immediately-after items');
+ await input('.plan-reminder [data-picker] > .reminder-row input[type=time]','11:20');
+ await click('.plan-reminder [data-save]');
+ await until('document.querySelector(".plan-reminder [role=status]").textContent.includes("saved")');
+ check(writes.at(-1).body.items.map(i=>[i.path,i.time]),[['root/r1/a',null],['root/r1/b',null],['root/c','11:20:00']],'Selected item timings use placement keys');
+ check(writes.at(-1).body.date,context.today,'Single occurrence reminder');
+ check(await js('document.querySelector(".plan-reminder").scrollWidth<=document.querySelector(".plan-reminder").clientWidth+1'),true,'Selected reminders fit inside the schedule editor');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:840,deviceScaleFactor:1,mobile:true});
+ await js('document.querySelector(".plan-reminder [data-mode]").scrollIntoView({block:"start"})');
+ check(await js('document.querySelector(".entry-dialog").scrollWidth<=document.querySelector(".entry-dialog").clientWidth+1 && document.querySelector(".plan-reminder").scrollWidth<=document.querySelector(".plan-reminder").clientWidth+1'),true,'Nested selected reminders fit at phone width');
+ await screenshot('reminder-items-phone');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
+ await click('.plan-reminder [data-reset]');
+ await until('document.querySelector(".plan-reminder [role=status]").textContent.includes("saved")');
+ check(writes.at(-1).body.action,"inherit","Restore inherited reminder settings");
+ await input('.plan-reminder [data-scope]','future');
+ await input('.plan-reminder [data-mode]','timed');
+ await click('.plan-reminder [data-save]');
+ await until('document.querySelector(".plan-reminder [role=status]").textContent.includes("saved")');
+ check([writes.at(-1).body.future,writes.at(-1).body.date],[true,context.today],"Reminder series starts at chosen occurrence");
  check(await js('typeof PlannerSchedule.reload + "/" + typeof PlannerSchedule.open'), 'function/function', 'Calendar retains both refresh and shared schedule editor');
  await js('PlannerEntries.close()');
  await click('#manage-routines');await click('#add-scheduled-routine');await until('document.querySelector("[data-pick]")');
@@ -604,7 +890,86 @@ async function run(){
  await js('PlannerEntries.close()');
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  check(await js('document.documentElement.scrollWidth<=innerWidth+1'),true,'The compact calendar fits a phone');
+ await until('document.querySelectorAll(".calendar-day .compact-count").length>=3');
  check(await js('document.querySelectorAll(".calendar-day .compact-count")[2].textContent'),'6 plans','Phone counts retain plans hidden by the desktop preview');
+ async function checkNavigation(selector,label) {
+  for(const width of [320,360,390,460,480,600,768]){
+   await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
+   await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+   const bounds=await js('(()=>{const el=document.querySelector("'+selector+'"),parts=[...el.querySelectorAll(".btn,input,select")].map(x=>x.getBoundingClientRect());return parts.every(r=>r.left>=0&&r.right<=innerWidth+1&&r.width>25&&Math.abs(r.top+r.height/2-parts[0].top-parts[0].height/2)<2) && el.scrollWidth<=el.clientWidth+1})()');
+   check(bounds,true,label+' jump controls stay on one line at '+width);
+   if(width===320||width===390)await screenshot(label+'-nav-'+width);
+  }
+ }
+ await visit('/Schedule','document.querySelector("#calendar-grid .calendar-day")');
+ await input('#chosen-month','9');
+ await checkNavigation('#schedule-month-navigation','month');
+ check(await js('document.querySelector("#chosen-month").value'),"9","Resizing keeps the selected month");
+ await visit('/Plans/Day','document.querySelector(".plan-card")');
+ await checkNavigation('#day-plan-app .day-navigation','plan');
+ await visit('/Plans/Day?date=2026-11-26','document.querySelector(".plan-type-event")');
+ check(await js('document.querySelector(".plan-type-event").textContent.includes("Upcoming")&&document.querySelector(".plan-type-event input").disabled'),true,'Future attendance is upcoming and locked');
+
+ await visit('/Schedule/Day?date='+context.today,'document.querySelector("#toggle-day-work")');
+ await checkNavigation('#schedule-day-navigation','edit');
+ check(await js('document.querySelector(".day-classification").getBoundingClientRect().bottom<=document.querySelector("#manage-plans-toggle").getBoundingClientRect().top'),true,'For this date precedes Manage plans');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:844,deviceScaleFactor:1,mobile:true});
+ for(const group of ['todos','A']){
+  await click('[data-manage-entries="'+group+'"]');
+  await until('document.querySelectorAll(".entry-manager-row").length===2');
+  check(await js('[...document.querySelectorAll(".entry-manager-row")].map(r=>[getComputedStyle(r).borderTopWidth,getComputedStyle(r).borderBottomWidth])'),[['0px','0px'],['1px','0px']],'Divider only between '+group+' rows');
+  if(group==='todos')await click('.entry-dialog .btn-close');
+ }
+ await click('#entry-add-new');
+ await until('document.querySelector("[data-schedule=rows] input[type=time]")');
+ await input('[data-field=title]','New appointment');
+ await input('[data-schedule=rows] input[type=time]','11:00');
+ await input('[data-schedule=rows] input[type=time]+input','12:00');
+ await click('[data-open=alerts]');await click('[data-after-save]');await click('[data-schedule=alertsDone]');
+ await click('.entry-dialog [type=submit]');
+ await until('document.querySelector("[data-new-reminders] [data-save]")');
+ const firstAppointment=writes.filter(w=>w.path==='/Entries/Save').at(-1).body.definition.assignment.dates[0];
+ check([firstAppointment.time,firstAppointment.endTime],['11:00','12:00'],'Date row supplies appointment times');
+ check(await js('document.querySelector(".entry-dialog h2").textContent'),'Plan saved','New appointments can open reminders directly after save');
+ await click('.entry-dialog [data-entry-close]');
+ await until('document.querySelector("[data-schedule-entry]")');
+ await click('[data-schedule-entry="8"]');
+ await until('document.querySelector("[data-schedule=scope]")');
+ check(await js('document.querySelector("[data-schedule=rows] input[type=time]").value'),'10:30','Single appointment uses override time');
+ await screenshot('appointment-edit-phone');
+ await input('[data-schedule=scope]','series');
+ check(await js('document.querySelector("[data-open=rulePage]").checkVisibility() && document.querySelector("[data-open=alerts]").checkVisibility()'),true,'Series offers rule and reminders');
+ await input('[data-schedule=scope]','one');
+ await click('.entry-dialog [data-entry-close]');
+ await until('document.querySelector("[data-schedule-entry]")');
+ await click('[data-schedule-entry="8"]');
+ await until('document.querySelector("[data-schedule=scope]")');
+ await input('[data-schedule=rows] input[type=time]','10:35');
+ await click('.entry-dialog [type=submit]');
+ await until('document.querySelector("[data-schedule-entry]")');
+ check(writes.filter(w=>w.path==='/Plans/SaveAssignment').at(-1).body.schedule.dates[0].time,'10:35','Occurrence uses dated appointment update');
+ await click('[data-schedule-entry="8"]');
+ await until('document.querySelector("[data-schedule=scope]")');
+ await input('[data-schedule=scope]','series');
+ await click('[data-open=clocks]');
+ await input('[data-schedule=time]','08:45');
+ await click('[data-schedule=clocksDone]');
+ await click('.entry-dialog [type=submit]');
+ await until('document.querySelector("[data-schedule-entry]")');
+ check(writes.filter(w=>w.path==='/Plans/SaveAssignment').at(-1).body.schedule.effectiveFrom,context.today,'Appointment series starts on selected day');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await visit('/Drafts/Edit?kind=E&type=S','document.querySelector("#draft-name")');
+ await input('#draft-name','Remind on save');
+ await click('[data-edit-schedule]');
+ await until('document.querySelector("[data-after-save]")');
+ await click('[data-after-save]');
+ await click('.entry-dialog [type=submit]');
+ await until('document.querySelector("#draft-status").textContent.startsWith("Draft saved")');
+ await click('#draft-publish');
+ await until('document.querySelector("[data-new-reminders] [data-save]")');
+ check(await js('document.querySelector(".entry-dialog h2").textContent'),'Plan saved','Reminder setup opens for a newly saved draft');
+ await click('.entry-dialog [data-entry-close]');
+ await until('!document.querySelector(".entry-dialog[open]")');
  estimateFixture=true;
  await visit('/Settings','document.querySelector("#history-estimates")?.dataset.ready === "true"');
  check(await js('document.querySelector("#history-estimates").checked'),false,'Past estimates are opt-in');

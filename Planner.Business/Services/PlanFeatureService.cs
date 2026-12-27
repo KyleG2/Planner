@@ -8,16 +8,40 @@ using Planner.DataAccess.Repositories;
 namespace Planner.Business.Services;
 
 /// <summary>Owns permanent-list date links, source retirement and appointment occurrence transfer.</summary>
-public sealed class PlanFeatureService(IPlanRepository plans,IPlannerEntryRepository entries,TimeProvider clock)
+public sealed class PlanFeatureService(IPlanRepository plans,IPlannerEntryRepository entries,TimeProvider clock,PlanTreeService? trees=null)
 {
     private static string Hex(string? value)=>"0x"+Convert.ToHexString(PlannerEntryService.Version(value));
-    public Task<JsonElement> AssignmentAsync(string kind,int id,CancellationToken token)
-        => plans.FeatureAsync("ReadAssignment", new {kind,id},token);
+    public async Task<JsonElement> AssignmentAsync(string kind,int id,CancellationToken token)
+    {
+        var snapshot=await plans.FeatureAsync("ReadAssignment",new {kind,id},token);
+        if(kind!="R" || trees is null) return snapshot;
+        var root=(await trees.GetAsync(kind,id,token)).Root;
+        var result=System.Text.Json.Nodes.JsonNode.Parse(snapshot.GetRawText())!;
+        var parents=new Dictionary<string,string[]>();
+        void IndexContainers(PlanNode node,string[] path)
+        {
+            if(node.ReadOnly)return;
+            if(node.Type=="Container") {
+                parents[node.Key]=path;
+                path=[..path,node.Key];
+            }
+            foreach(var child in node.Children)IndexContainers(child,path);
+        }
+        IndexContainers(root,[]);
+        result["timing"]=JsonSerializer.SerializeToNode(new {
+            start=PlanTiming.Anchor(root),end=PlanTiming.End(root),
+            containers=PlanTiming.All(root).Where(n=>n.Type=="Container"&&!n.ReadOnly&&PlanTiming.Anchor(n)!=null)
+                .Select(n=>new {key=n.Key,title=n.Title,parents=parents[n.Key],start=PlanTiming.Anchor(n),end=PlanTiming.End(n)})
+        });
+        return JsonSerializer.SerializeToElement(result);
+    }
 
-    public Task<JsonElement> SaveAssignmentAsync(SaveAssignment input,CancellationToken token)
+    public async Task<JsonElement> SaveAssignmentAsync(SaveAssignment input,CancellationToken token)
     {
         input.Schedule.Validate(Today,ScheduleRules.MaxDate(Today));
-        return plans.FeatureAsync("SaveAssignment",new {input.Kind,input.Id,version=Hex(input.Version),
+        if(input.Kind=="R" && trees is not null)
+            PlanTiming.ValidateSchedule((await trees.GetAsync("R",input.Id,token)).Root,input.Schedule,Today);
+        return await plans.FeatureAsync("SaveAssignment",new {input.Kind,input.Id,version=Hex(input.Version),
             calendarVersion=Hex(input.CalendarVersion),input.Schedule},token);
     }
 
@@ -64,8 +88,9 @@ public sealed class PlanFeatureService(IPlanRepository plans,IPlannerEntryReposi
         var data=await entries.GetAsync(input.Id,token);var source=data.Entries.Single();
         var rules=new EntryRules(data,clock.GetUtcNow());
         if(source.Type!="A"||!rules.Occurs(source,input.SourceDate))throw new ArgumentException("Choose an existing appointment occurrence.");
+        var allDay=rules.Times(source,input.SourceDate).Start is null;
         var definition=new EntryDefinition {Type="A",Title=source.Title,Date=input.Date,IsScheduled=true,SameTimeEveryDay=true,
-            IsAllDay=source.IsAllDay,Time=source.IsAllDay?null:input.Time,EndTime=source.IsAllDay?null:input.EndTime,Location=source.Location,Attendees=source.Attendees};
+            IsAllDay=allDay,Time=allDay?null:input.Time,EndTime=allDay?null:input.EndTime,Location=source.Location,Attendees=source.Attendees};
         PlannerEntryService.Validate(definition,null,new(Today,rules.MaxDate,Convert.ToBase64String(data.Settings.Version)));
         return await plans.FeatureAsync("Transfer",new {id=input.Id,sourceDate=input.SourceDate,date=input.Date,mode=input.Mode,token=input.Token,
             version=Hex(input.Version),calendarVersion=Hex(input.CalendarVersion),definition,request=input},token);

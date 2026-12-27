@@ -34,7 +34,7 @@ BEGIN
             JSON_QUERY(COALESCE((SELECT e.*,
                 JSON_QUERY(COALESCE((SELECT Id,[Text],Position,IsChecked,CompletedAtUtc FROM [Planning].[PlannerEntryItems] WHERE EntryId=e.Id ORDER BY Position FOR JSON PATH),N'[]')) Items,
                 JSON_QUERY(COALESCE((SELECT Weekday,[Start],[End] FROM [Planning].[PlannerEntryTimes] WHERE EntryId=e.Id ORDER BY Weekday FOR JSON PATH,INCLUDE_NULL_VALUES),N'[]')) Times,
-                JSON_QUERY(COALESCE((SELECT [Date],IsIncluded,OverrideTime,CONVERT(CHAR(5),[Time],108) [Time] FROM [Planning].[PlannerEntryDates] WHERE EntryId=e.Id ORDER BY [Date] FOR JSON PATH),N'[]')) Dates,
+                JSON_QUERY(COALESCE((SELECT [Date],IsIncluded,OverrideTime,CONVERT(CHAR(5),[Time],108) [Time],CONVERT(CHAR(5),[EndTime],108) EndTime FROM [Planning].[PlannerEntryDates] WHERE EntryId=e.Id ORDER BY [Date] FOR JSON PATH),N'[]')) Dates,
                 JSON_QUERY(COALESCE((SELECT [Date],ItemId,CompletedAtUtc FROM [Planning].[PlannerEntryProgress] WHERE EntryId=e.Id FOR JSON PATH),N'[]')) Progress,
                 JSON_QUERY(COALESCE((SELECT [Date],IsFulfilled FROM [Planning].[EntryOutcomes] WHERE EntryId=e.Id FOR JSON PATH),N'[]')) Outcomes
                 FROM [Planning].[PlannerEntries] e WHERE @Id IS NULL OR e.Id=@Id ORDER BY e.ModifiedOnUtc DESC,e.Id DESC FOR JSON PATH,INCLUDE_NULL_VALUES),N'[]')) Entries

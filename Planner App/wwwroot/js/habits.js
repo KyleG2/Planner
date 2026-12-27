@@ -30,6 +30,7 @@
                 pages($("#habit-pages"), data, search);
             } catch (e) { if (mine === sequence) error(e.message); }
         }
+        PlannerUi.liveSearch($("#habit-query"),()=>search(),()=>sequence++);
         $("#habit-search").onsubmit = event => { event.preventDefault(); search(); }; search(); return;
     }
     const template = root.dataset.mode === "template", dialog = $("#habit-dialog");
@@ -40,7 +41,7 @@
     function renderRecovery() {
         let stored; try { stored = JSON.parse(sessionStorage.getItem(definitionKey())); } catch {}
         $("#habit-recovery").hidden = !stored;
-        if (stored) $("#habit-recovery-titles").textContent = stored.definitions.map(h => h.title).join(", ") || "A previous-month or archived-template setup was selected.";
+        if (stored) $("#habit-recovery-titles").textContent = stored.definitions.map(h => h.title).join(", ") || "A saved month setup was selected.";
     }
     function requestDialogClose() {
         if (busy) return;
@@ -59,7 +60,14 @@
     const book = () => page.book;
     const clone = value => JSON.parse(JSON.stringify(value));
     const kindName = { success: "Success", time: "Time", number: "Number" };
-    function status(text) { $("#habit-status").textContent = text; }
+    let statusTimer;
+    function status(text) {
+        const el=$("#habit-status"), saved=text==="All changes saved.";
+        clearTimeout(statusTimer);
+        el.classList.toggle("habit-saved",saved);
+        el.textContent=saved ? "✓ Saved" : text;
+        if(saved) statusTimer=setTimeout(()=>el.textContent="",1800);
+    }
     function closeCell() { cellMenu?.remove(); cellMenu = null; selectedCell?.classList.remove("cell-selected"); selectedCell = null; }
     function modal(title, body, footer, submit) {
         closeCell(); if (dialog.open) dialog.close();
@@ -111,14 +119,16 @@
         if (!page.canEditLayout) editing = false;
         root.classList.toggle("is-editing", editing);
         if (!template) {
-            $("#habit-mode").textContent = editing ? "Edit mode" : "View mode";
+            $("#habit-edit").textContent = editing ? "Done" : "Edit";
+            const short=date=>new Date(date+"T12:00:00Z").toLocaleDateString("en-GB",{timeZone:"UTC",day:"numeric",month:"short"});
+            $("#habit-range").textContent="Editable "+(page.editableFrom.slice(0,7)===page.today.slice(0,7)?Number(page.editableFrom.slice(-2)):short(page.editableFrom))+"–"+short(page.today);
+            $(".habit-layout-toolbar").hidden=!hasHabits;
             $("#habit-edit").setAttribute("aria-pressed", String(editing));
             $("#habit-edit").setAttribute("aria-label", editing ? "Finish editing habits" : "Edit tracked habits");
             $("#habit-edit").disabled = !page.canEditLayout;
             $("#habit-edit").classList.toggle("is-editing", editing);
         } else { $("#habit-template-title").value = b.title; $("#habit-template-menu").hidden = !b.version; }
-        $("#habit-add").hidden = !page.canEditLayout || !hasHabits;
-        $("#habit-add").style.visibility = hasHabits && !editing ? "hidden" : "visible";
+        $("#habit-add").hidden = !page.canEditLayout || !hasHabits || (!template && !editing);
         $("#habit-add").disabled = !page.canEditLayout;
         $("#habit-add").textContent = "+ Add habit";
         $("#habit-import").disabled = !page.canEditLayout;
@@ -141,7 +151,7 @@
         const days = template ? 31 : new Date(year, month, 0).getDate();
         const monthPrefix = template ? "" : `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-`;
         const cellContent = (identity, date, day) => {
-            const h=template ? identity : PlannerHabitTimeline.at(identity,date);
+            const h=template ? identity : PlannerHabitTimeline.at(identity,date) || PlannerHabitTimeline.forRecord(identity,date,page.today,page.editableFrom);
             if(!h)return `<div class="habit-cell habit-not-tracked" role="img" aria-label="${dateText(date)}, ${esc(identity.title)}, not tracked" title="Not tracked on this date">&mdash;</div>`;
             const editable = !template && date >= page.editableFrom && date <= page.today;
             const value = b.records.find(r => r.habitId === h.id && r.date === date)?.value;
@@ -156,7 +166,7 @@
             $("#habit-day-date").value = selectedDay;
             const dateState = selectedDay > page.today ? "This date is in the future."
                 : selectedDay < page.editableFrom ? "This date is frozen." : "";
-            $("#habit-grid").innerHTML = `${dateState ? `<p class="habit-date-state">${dateState}</p>` : ""}<div class="habit-day-list">${b.definitions.map(identity => { const h=PlannerHabitTimeline.at(identity,selectedDay) || identity; return `<article class="habit-day-card"><h2>${editing ? `<button type="button" class="habit-day-title" data-habit="${h.id}" aria-label="Manage ${esc(h.title)}">${esc(h.title)}</button>` : esc(h.title)}</h2><p>${kindName[h.kind]}${h.dependencies.length ? " · Automatic" : ""}</p><div data-cell-habit="${h.id}" data-date="${selectedDay}">${cellContent(identity, selectedDay, Number(selectedDay.slice(-2)))}</div></article>`; }).join("")}</div>`;
+            $("#habit-grid").innerHTML = `${dateState ? `<p class="habit-date-state">${dateState}</p>` : ""}<div class="habit-day-list">${b.definitions.map(identity => { const h=PlannerHabitTimeline.at(identity,selectedDay) || PlannerHabitTimeline.forRecord(identity,selectedDay,page.today,page.editableFrom) || identity; return `<article class="habit-day-card"><h2>${editing ? `<button type="button" class="habit-day-title" data-habit="${h.id}" aria-label="Manage ${esc(h.title)}">${esc(h.title)}</button>` : esc(h.title)}</h2><p>${kindName[h.kind]}${h.dependencies.length ? " · Automatic" : ""}</p><div data-cell-habit="${h.id}" data-date="${selectedDay}">${cellContent(identity, selectedDay, Number(selectedDay.slice(-2)))}</div></article>`; }).join("")}</div>`;
             bindCells(); return;
         }
         const widths = b.definitions.map(h => ({success:64, number:76, time:80}[h.kind]));
@@ -220,7 +230,7 @@
     // selected cell with an input.
     function activate(cell) {
         if (busy || activeInput) return; closeCell(); selectedCell = cell; cell.classList.add("cell-selected");
-        const identity = book().definitions.find(h => h.id === cell.dataset.cellHabit), habit = PlannerHabitTimeline.at(identity,cell.dataset.date);
+        const identity = book().definitions.find(h => h.id === cell.dataset.cellHabit), habit = PlannerHabitTimeline.forRecord(identity,cell.dataset.date,page.today,page.editableFrom);
         if(!habit)return;
         const record = book().records.find(r => r.habitId === habit.id && r.date === cell.dataset.date);
         if (habit.kind === "success") {
@@ -407,48 +417,65 @@
         }
     }
     // A source preview is a read-only projection. The selected target book/date never changes.
-    async function importTemplate(legacy = false, selectedId = null) {
+    async function reuseMonth(previousId,recoveredIds=[]) {
         if (busy) return;
         const targetId = book().id, targetMonth = book().month;
         let selected = null, data;
-        const picker = modal("Choose this month's setup", '<p>Target: <strong>' + esc(new Date(targetMonth+"T12:00:00Z").toLocaleDateString("en-GB",{timeZone:"UTC",month:"long",year:"numeric"})) + '</strong>. Preview a source below. Definitions and automatic conditions are copied; recorded results are never copied.</p><label for="habit-source-mode" class="form-label">Source</label><select id="habit-source-mode" class="form-select mb-3"><option value="months">Previous months</option><option value="legacy">Archived templates</option></select><label for="habit-source" class="form-label">Month or archived template</label><select id="habit-source" class="form-select"></select><div id="habit-source-preview" class="my-3" aria-live="polite">Loading…</div>', cancel + '<button class="btn btn-primary" type="submit" id="habit-use-setup" disabled>Use this setup</button>', async () => {
+        const picker = modal("Choose this month's setup", '<p>Target: <strong>' + esc(new Date(targetMonth+"T12:00:00Z").toLocaleDateString("en-GB",{timeZone:"UTC",month:"long",year:"numeric"})) + '</strong>. Preview a source below. Definitions and automatic conditions are copied; recorded results are never copied.</p><label for="habit-source" class="form-label">Previous month</label><select id="habit-source" class="form-select"></select><div id="habit-source-preview" class="my-3" aria-live="polite">Loading…</div>', cancel + '<button class="btn btn-primary" type="submit" id="habit-use-setup" disabled>Use this setup</button>', async () => {
             if (!selected || book().id !== targetId || book().definitions.length) return;
-            await saveBook([], book().title, selected.month ? null : selected.id, selected.month ? selected.id : null, selected.version);
+            const importEarlierHabitIds=[...picker.querySelectorAll("[data-earlier]:checked")].map(input=>input.value);
+            await saveBook([], book().title, null, selected.id, selected.version,null,{importEarlierHabitIds});
             dialog.close();
         });
-        const mode = picker.querySelector("#habit-source-mode"), sources = picker.querySelector("#habit-source");
-        mode.value = legacy ? "legacy" : "months";
+        const sources = picker.querySelector("#habit-source");
         function preview() {
-            const list = mode.value === "legacy" ? data.legacyTemplates : data.months;
+            const list = data.months;
             selected = list.find(s => s.id === sources.value) || null;
-            picker.querySelector("#habit-source-preview").innerHTML = selected
+            const summary=picker.querySelector("#habit-source-preview");
+            summary.innerHTML = selected
                 ? `<h3 class="h5">${esc(selected.month ? dateText(selected.month).replace(/^1 /,"") : selected.title)}</h3><ul>${selected.habits.map(h => `<li>${esc(h.title)} <small class="text-muted">${esc(kindName[h.kind])}${h.automatic ? " · automatic conditions" : ""}</small></li>`).join("")}</ul>`
                 : '<p>No eligible sources. Start a fresh set of habits for this month.</p>';
-            picker.querySelector("#habit-use-setup").disabled = !selected || !selected.habits.length || !!book().definitions.length || !page.canEditLayout;
+            if(selected?.earlier?.length) {
+                const group=document.createElement("fieldset");
+                group.innerHTML='<legend class="h6">Also tracked earlier that month</legend>'+
+                    selected.earlier.map(h=>'<label class="d-block py-1"><input type="checkbox" data-earlier value="'+esc(h.id)+'"> '+esc(h.title)+' · '+esc(kindName[h.kind])+(h.automatic?' · automatic conditions':'')+'</label>').join("");
+                if (selected.id===previousId) group.querySelectorAll("[data-earlier]").forEach(input=>input.checked=recoveredIds.includes(input.value));
+                summary.append(group);
+            }
+            function updateCount(){
+                const count=(selected?.habits.length || 0)+summary.querySelectorAll("[data-earlier]:checked").length;
+                picker.querySelector("#habit-use-setup").disabled = !count || count>12 || !!book().definitions.length || !page.canEditLayout;
+                picker.querySelector("#habit-use-setup").textContent=count>12 ? "Choose up to 12 habits" : "Use this setup";
+            }
+            summary.onchange=updateCount;
+            updateCount();
         }
         function choices() {
-            const list = mode.value === "legacy" ? data.legacyTemplates : data.months;
+            const list = data.months;
             sources.innerHTML = list.map(s => `<option value="${s.id}">${esc(s.month ? new Date(s.month+"T12:00:00Z").toLocaleDateString("en-GB",{timeZone:"UTC",month:"long",year:"numeric"}) : s.title)}</option>`).join("");
-            if (selectedId && list.some(s => s.id === selectedId)) sources.value = selectedId;
             preview();
         }
-        sources.onchange = preview; mode.onchange = choices;
+        sources.onchange = preview;
         try {
             data = await request(`/Habits/SetupSources?year=${targetMonth.slice(0,4)}&month=${Number(targetMonth.slice(5,7))}`);
             if (!picker.open || book().id !== targetId) return;
             choices();
+            if (previousId && data.months.some(m => m.id === previousId)) {
+                sources.value = previousId;
+                preview();
+            }
         } catch(e) { picker.querySelector(".habit-modal-error").textContent = e.message; }
     }
     $("#habit-add").onclick = () => editHabit();
-    $("#habit-import").onclick = () => importTemplate();
+    $("#habit-import").onclick = () => reuseMonth();
     $("#habit-fresh").onclick = () => editHabit();
-    $("#habit-legacy").onclick = () => importTemplate(true);
     $("#habit-discard-draft").onclick = () => { sessionStorage.removeItem(definitionKey()); renderRecovery(); };
     $("#habit-review-draft").onclick = () => {
         const stored = JSON.parse(sessionStorage.getItem(definitionKey()) || "null"); if (!stored) return;
         const candidate = stored.definitions.find(h => JSON.stringify(h) !== JSON.stringify(book().definitions.find(b => b.id === h.id)));
         if (candidate) editHabit(candidate.id,candidate);
-        else if (stored.importMonthId || stored.importTemplateId) importTemplate(!!stored.importTemplateId,stored.importMonthId || stored.importTemplateId);
+        else if (stored.importMonthId) reuseMonth(stored.importMonthId,stored.importEarlierHabitIds);
+        else if (stored.importTemplateId) error("Choose a previous month or start fresh to replace this retired setup.");
         else error("The saved tracker already reflects these definitions, or this was a removal. Review the tracked habits before discarding the recovery copy.");
     };
     if (!template) $("#habit-edit").onclick = () => { if (busy) return; editing = !editing; render(); };
@@ -471,28 +498,25 @@
             page = result;
             if (!template) {
                 year = Number(book().month.slice(0,4)); month = Number(book().month.slice(5,7));
-                const earliest = page.firstLoggedDate || page.today;
+                const earliest = page.navigationFrom || page.firstLoggedDate || page.today;
                 if (selectedDay && selectedDay < earliest) selectedDay = earliest;
             }
             render();
             if (!template) history.replaceState(null, "", `/Habits/Log?year=${year}&month=${month}&date=${selectedDay}`);
-            status(book().version ? "All changes saved." : "Choose a setup for this month.");
-            if (query.has("legacy") && !refresh) {
-                const legacy = query.get("legacy"); query.delete("legacy");
-                importTemplate(true, legacy === "all" ? null : legacy);
-            }
+            status("");
+
         } catch (e) { if (mine === generation) { error(e.message); status("Unable to load this tracker."); } }
     }
     function renderNavigation() {
         $("#habit-month-navigation").hidden = view !== "month";
         $("#habit-day-navigation").hidden = view !== "day";
         $("#habit-month").value = month; $("#habit-year").value = year;
-        $("#habit-year").min = (page.firstLoggedDate || page.today).slice(0,4);
+        $("#habit-year").min = (page.navigationFrom || page.firstLoggedDate || page.today).slice(0,4);
         const first = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`;
         const last = first.slice(0, 8) + String(new Date(year, month, 0).getDate()).padStart(2, "0");
         if (!selectedDay || selectedDay < first || selectedDay > last) selectedDay = page.today >= first && page.today <= last ? page.today : first;
-        if (selectedDay < (page.firstLoggedDate || page.today)) selectedDay = page.firstLoggedDate || page.today;
-        const picker = $("#habit-day-date"); picker.min = page.firstLoggedDate || page.today; picker.max = "9998-12-31"; picker.value = selectedDay;
+        if (selectedDay < (page.navigationFrom || page.firstLoggedDate || page.today)) selectedDay = page.navigationFrom || page.firstLoggedDate || page.today;
+        const picker = $("#habit-day-date"); picker.min = page.navigationFrom || page.firstLoggedDate || page.today; picker.max = "9998-12-31"; picker.value = selectedDay;
         $("#habit-day-previous").disabled = selectedDay <= picker.min; $("#habit-day-next").disabled = selectedDay >= picker.max;
         // Display the authoritative selected month/day once, alongside the matching controls.
         const date = new Date((view === "month" ? first : selectedDay) + "T12:00:00Z").toLocaleDateString("en-GB",
@@ -501,7 +525,7 @@
         $("#habit-heading").textContent = title; document.title = `${title} - Planner App`;
         for (const [id, offset] of [["previous", -1], ["next", 1]]) {
             const date = new Date(year, month - 1 + offset, 1), link = $("#habit-" + id), disabled = date.getFullYear() < 1900 || date.getFullYear() > 9998 ||
-                date.getFullYear() * 12 + date.getMonth() < Number((page.firstLoggedDate || page.today).slice(0,4)) * 12 + Number((page.firstLoggedDate || page.today).slice(5,7)) - 1;
+                date.getFullYear() * 12 + date.getMonth() < Number((page.navigationFrom || page.firstLoggedDate || page.today).slice(0,4)) * 12 + Number((page.navigationFrom || page.firstLoggedDate || page.today).slice(5,7)) - 1;
             link.href = `/Habits/Log?year=${date.getFullYear()}&month=${date.getMonth() + 1}`;
             link.classList.toggle("disabled", disabled); link.setAttribute("aria-disabled", String(disabled)); link.tabIndex = disabled ? -1 : 0;
         }
@@ -513,7 +537,7 @@
         });
         const changeDay = async date => {
             if (busy || activeInput || !date || date < "1900-01-01" || date > "9998-12-31") return;
-            if (date < (page.firstLoggedDate || page.today)) date = page.firstLoggedDate || page.today;
+            if (date < (page.navigationFrom || page.firstLoggedDate || page.today)) date = page.navigationFrom || page.firstLoggedDate || page.today;
             const nextYear = Number(date.slice(0, 4)), nextMonth = Number(date.slice(5, 7));
             const changedMonth = nextYear !== year || nextMonth !== month;
             selectedDay = date; year = nextYear; month = nextMonth;

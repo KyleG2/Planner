@@ -344,13 +344,17 @@ def retaining_preupgrade_backup(release):
 
 
 def preflight_retained_migration(destination, migration, previous, manifest):
-    # This is the explicitly rehearsed October-to-current migration. A different
-    # source, target or SQL needs its own review and backup-integrity checks.
     from retained_preupgrade import LEGACY_SCHEMA, CURRENT_SCHEMA
-    if previous.get('schema') != LEGACY_SCHEMA or manifest.get('schema') != CURRENT_SCHEMA:
-        raise RuntimeError('This schema migration has not been reviewed for the retaining workflow.')
-    if (migration.is_symlink() or not migration.is_file() or
-            file_hash(migration) != 'ea686e18144ad41bc2709ee9d622b2642567ccdf2dd44c274e46b8f2d06657a7'):
+    if previous.get('schema') == LEGACY_SCHEMA and manifest.get('schema') == CURRENT_SCHEMA:
+        expected = 'ea686e18144ad41bc2709ee9d622b2642567ccdf2dd44c274e46b8f2d06657a7'
+    else:
+        from retained_preupgrade import SCHEDULING_SCHEMA, SCHEDULING_SOURCE
+        if (previous.get('schema') != CURRENT_SCHEMA or manifest.get('schema') != SCHEDULING_SCHEMA
+                or previous.get('release') != SCHEDULING_SOURCE.name
+                or (INSTALL / 'current').resolve() != SCHEDULING_SOURCE):
+            raise RuntimeError('This schema migration has not been reviewed for the retaining workflow.')
+        expected = '70a386fe6c777731611b862fa8b7bbea9a1102ea7d32f597feb00e4b67e2a2f6'
+    if migration.is_symlink() or not migration.is_file() or file_hash(migration) != expected:
         raise RuntimeError('The reviewed migration file is missing or changed.')
     if os.path.lexists(INSTALL / 'next'):
         raise RuntimeError('An existing pending release link needs inspection.')

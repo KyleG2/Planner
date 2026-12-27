@@ -99,17 +99,43 @@
             const params = new URLSearchParams(new FormData($("#todo-search-form"))); params.set("active", $("#todo-search-active").checked); params.set("page", page);
             for (const [key, value] of [...params]) if (!value) params.delete(key); return params;
         }
+        const grid = $("#todo-search-results");
+        const status = $("#todo-search-status");
+        let library;
         function render(result) {
-            $("#todo-search-status").textContent = `${result.totalCount} to-do${result.totalCount === 1 ? "" : "s"}`;
-            $("#todo-search-results").innerHTML = result.items.map(entry => `<a class="routine-card routine-card-link todo-card todo-card-${entry.type} ${entry.isActive ? "" : "entry-inactive"}" href="/Todos/Details/${entry.id}${entry.date && ["R","T"].includes(entry.type) ? `?date=${entry.date}&` : "?"}returnUrl=${encodeURIComponent(location.pathname + location.search)}"><span class="routine-type">${esc(ui.names[entry.type])}</span><h2 title="${esc(entry.title)}">${esc(entry.title)}</h2><p class="routine-card-date">${entry.type === "P" ? "Permanent" : entry.isScheduled ? ui.date(entry.date) + (entry.time ? ` · ${ui.time(entry.time)}` : "") : "Not assigned to days"}</p><span class="entry-status">${entry.isActive ? "Active" : "Inactive"}</span></a>`).join("") || '<div class="schedule-empty"><h2 class="h4">No to-dos match these filters.</h2><p>Try clearing the date or type, or untick Active to include completed to-dos.</p></div>';
-            ui.pages($("#todo-search-pages"), result.pageNumber, result.totalPages, load);
+            grid.innerHTML = cards(result) || '<p class="schedule-empty">No matching to-dos. Try clearing your filters.</p>';
+            const submitted = new URLSearchParams(location.search);
+            library = PlannerLibrary(grid, status, $("#todo-search-pages"), result, async page => {
+                const params = new URLSearchParams(submitted);
+                params.set("page",page);
+                const next = await ui.request("/Entries/Search?" + params);
+                if (next.pageNumber !== page) throw Error("Results changed. Search again.");
+                return cards(next);
+            });
+        }
+        function cards(result) {
+            return result.items.map(entry => `<a class="routine-card routine-card-link todo-card todo-card-${entry.type} ${entry.isActive ? "" : "entry-inactive"}" href="/Todos/Details/${entry.id}${entry.date && ["R","T"].includes(entry.type) ? `?date=${entry.date}&` : "?"}returnUrl=${encodeURIComponent(location.pathname + location.search)}"><span class="routine-type">${esc(ui.names[entry.type])}</span><h2 title="${esc(entry.title)}">${esc(entry.title)}</h2><p class="routine-card-date">${entry.type === "P" ? "Permanent" : entry.isScheduled ? ui.date(entry.date) + (entry.time ? ` · ${ui.time(entry.time)}` : "") : "Not scheduled"}</p><span class="entry-status">${entry.isActive ? "" : "Inactive"}</span></a>`).join("");
         }
         async function load(page = 1) {
-            const mine = ++sequence, params = parameters(page); ui.error("");
-            try { const result = await ui.request(`/Entries/Search?${params}`); if (mine !== sequence) return; params.set("page", result.pageNumber); history.replaceState(null, "", `/Todos/Search?${params}`); render(result); }
-            catch (error) { if (mine === sequence) ui.error(error.message); }
+            const mine = ++sequence, params = parameters(page);
+            ui.error("");
+            try {
+                const result = await ui.request("/Entries/Search?" + params);
+                if (mine !== sequence) return;
+                library.dispose();
+                history.replaceState(null, "", "/Todos/Search?" + params);
+                render(result);
+            } catch (error) { if (mine === sequence) ui.error(error.message); }
         }
-        $("#todo-search-form").onsubmit = event => { event.preventDefault(); load(); }; render(initial); return;
+        $("#todo-search-form").onsubmit = event => { event.preventDefault(); load(); };
+        const form=$("#todo-search-form");
+        const cancel=PlannerUi.liveSearch($("#todo-search-name"),()=>load(),()=>sequence++);
+        form.addEventListener("change",event=>{
+            if(event.target.id==="todo-search-name")return;
+            cancel();if(form.checkValidity())load();
+        });
+        render(initial);
+        return;
     }
     let view = initial;
     // Existing autosave may finish; explicit time/title drafts must be resolved deliberately.

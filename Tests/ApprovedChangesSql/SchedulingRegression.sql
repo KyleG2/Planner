@@ -1,0 +1,44 @@
+
+SET NOCOUNT ON; SET XACT_ABORT ON;
+IF ISNULL(CONVERT(INT,SERVERPROPERTY('IsLocalDB')),0)<>1 OR DB_NAME()<>'PlannerDb' THROW 50000,'Unexpected target',1;
+DECLARE @owner uniqueidentifier=NEWID(),@d char(10)=CONVERT(char(10),DATEADD(day,2,GETUTCDATE()),23),@json nvarchar(max),@v binary(8),@result nvarchar(max);
+EXEC sys.sp_set_session_context N'PlannerOwnerId',@owner;
+BEGIN TRANSACTION;
+IF EXISTS (SELECT 1 FROM Planning.PlannerSettings) THROW 50000,'Expected isolated settings',1;
+INSERT Planning.PlannerSettings(Id) VALUES(1);
+INSERT Planning.Routines(Name,TypeId) SELECT N'Timing regression',Id FROM Planning.RoutineTypes WHERE Code='Regular';
+DECLARE @id int=SCOPE_IDENTITY();
+INSERT Planning.RoutineDateOverrides(RoutineId,[Date],IsIncluded) VALUES(@id,@d,1);
+SELECT @v=Version FROM Planning.PlannerSettings WHERE Id=1;
+SET @json=N'{"onlyOccurrence":"'+@d+'","dates":[{"date":"'+@d+'","isIncluded":true,"time":"09:15","overrideTime":true}],"containerShifts":[{"from":"'+@d+'","minutes":15,"single":true,"key":"r2"}]}';
+EXEC PlanningInternal.SaveAssignment 'R',@id,@v,@json;
+EXEC PlanningInternal.ReadAssignment 'R',@id,@result OUTPUT;
+IF ISNULL(JSON_VALUE(@result,'$.schedule.containerShifts[0].minutes'),'')<>'15' OR ISNULL(JSON_VALUE(@result,'$.schedule.dates[0].time'),'')<>'09:15' THROW 50000,'Offset roundtrip failed',1;
+SELECT @v=Version FROM Planning.PlannerSettings WHERE Id=1;
+SET @json=N'{"onlyOccurrence":"'+@d+'","dates":[{"date":"'+@d+'","isIncluded":true,"overrideTime":false}],"containerShifts":[]}';
+EXEC PlanningInternal.SaveAssignment 'R',@id,@v,@json;
+EXEC PlanningInternal.ReadAssignment 'R',@id,@result OUTPUT;
+IF JSON_VALUE(@result,'$.schedule.containerShifts[0].minutes') IS NOT NULL OR ISNULL(JSON_VALUE(@result,'$.schedule.dates[0].overrideTime'),'')<>'false' THROW 50000,'Reset failed',1;
+
+SELECT @v=Version FROM Planning.PlannerSettings WHERE Id=1;
+SET @json=N'{"repeat":true,"intervalEvery":1,"intervalUnit":"D","intervalStartDate":"'+@d+'","time":"08:00","endTime":"09:00","progression":{"minutes":-15,"every":2,"limit":"07:40"},"dates":[]}';
+DECLARE @new INT=NULL,@token uniqueidentifier=NEWID(),@def NVARCHAR(MAX)=N'{"title":"Check schedule","type":"A","isRecurring":false,"isScheduled":false,"date":"'+@d+'","time":"08:00","endTime":"09:00","sameTimeEveryDay":true,"items":[],"times":[],"assignment":'+@json+'}';
+EXEC Planning.SavePlannerEntry @new OUTPUT,@token,NULL,@v,@def;
+EXEC PlanningInternal.ReadAssignment 'E',@new,@result OUTPUT;
+DECLARE @opts NVARCHAR(MAX)=JSON_QUERY(@result,'$.schedule');
+IF ISNULL(JSON_VALUE(@opts,'$.clockSteps[1].time'),'')<>'07:40' OR PlanningInternal.AssignmentClock(@opts,DATEADD(day,2,@d),'08:00')<>'07:45' OR PlanningInternal.AssignmentClock(@opts,DATEADD(day,1,@d),'08:00')<>'08:00' THROW 50000,'Progression failed',1;
+SET @json=N'{"onlyOccurrence":"'+@d+'","time":"08:00","endTime":"09:00","dates":[{"date":"'+@d+'","isIncluded":true,"time":"10:00","endTime":"11:00","overrideTime":true}]}';
+EXEC PlanningInternal.SaveAssignment 'E',@new,@v,@json;
+EXEC PlanningInternal.ReadAssignment 'E',@new,@result OUTPUT;
+IF ISNULL(JSON_VALUE(@result,'$.schedule.dates[0].endTime'),'')<>'11:00' OR JSON_VALUE(@result,'$.schedule.clockSteps[1].time')<>'07:40' THROW 50000,'Appointment override failed',1;
+DECLARE @destination DATE=DATEADD(day,-1,@d);
+SET @json=JSON_MODIFY(@json,'$.moveTo',CONVERT(char(10),@destination,23));
+EXEC PlanningInternal.SaveAssignment 'E',@new,@v,@json;
+IF PlanningInternal.EntryOccursOn(@new,@destination)<>1 OR PlanningInternal.EntryOccursOn(@new,@d)<>0
+ THROW 50000,'Appointment move failed',1;
+SET @json=JSON_MODIFY(@opts,'$.dates',JSON_QUERY('[]'));
+EXEC PlanningInternal.SaveAssignment 'E',@new,@v,@json;
+EXEC PlanningInternal.ReadAssignment 'E',@new,@result OUTPUT;
+IF JSON_QUERY(@result,'$.schedule.clockSteps')<>JSON_QUERY(@opts,'$.clockSteps') THROW 50000,'Saved clock steps changed',1;
+ROLLBACK;
+PRINT 'Passed offsets, reset, appointment creation, gradual clocks and occurrence checks. Rolled back.';

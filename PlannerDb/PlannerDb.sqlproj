@@ -89,6 +89,8 @@ not web-host startup.
   </ItemGroup>
   <ItemGroup>
     <None Include="Migrations\20261119-RoutineIntervals.sql" />
+    <None Include="Migrations\20261226-PlanManagement.sql" />
+    <None Include="Scripts\BuildPlanManagementUpgrade.ps1" />
     <None Include="Scripts\UpgradeRepeatPatterns.ps1" />
     <Build Include="Tables\PlanTimings.sql" />
     <Build Include="Tables\PlanCompletions.sql" />
@@ -248,6 +250,7 @@ not web-host startup.
     <Build Include="Tables\PlannerEntryTimes.sql" />
     <Build Include="Tables\PlannerEntryDates.sql" />
     <Build Include="Functions\AssignmentMatches.sql" />
+    <Build Include="Functions\AssignmentClock.sql" />
     <Build Include="Stored Procedures\Plans\ReadAssignment.sql" />
     <Build Include="Stored Procedures\Plans\SaveAssignment.sql" />
     <Build Include="Functions\EntryOccursOn.sql" />

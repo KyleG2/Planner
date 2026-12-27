@@ -18,7 +18,7 @@
 }
 .routine-card-link:hover, .routine-card-link:focus-visible {
     color: inherit;
-    border-color: var(--planner-regular);
+    border-color: var(--item-accent,var(--planner-regular));
     box-shadow: 0 3px 16px #17211f0c;
 }
 .routine-card--gym.routine-card-link:hover {

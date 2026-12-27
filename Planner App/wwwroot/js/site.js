@@ -35,6 +35,23 @@
 
 // Shared pagination for feature results.
 window.PlannerUi = {
+    // Keep explicit submission available. Supersede in-flight reads on the
+    // keystroke, before the debounce interval, including during IME input.
+    liveSearch(input,run,invalidate=()=>{}) {
+        let timer;
+        const cancel=()=>clearTimeout(timer);
+        const schedule=event=>{
+            cancel();invalidate();
+            if(event.isComposing)return;
+            timer=setTimeout(()=>{
+                if(input.isConnected && !input.closest("dialog:not([open]),.modal:not(.show)") && input.form?.checkValidity()!==false)run();
+            },275);
+        };
+        input.addEventListener("input",schedule);
+        input.addEventListener("compositionend",schedule);
+        input.form?.addEventListener("submit",cancel);
+        return cancel;
+    },
     pages(container, current, total, load) {
         container.replaceChildren();
         container.hidden = total <= 1;

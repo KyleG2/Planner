@@ -12,12 +12,13 @@
             year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date(value)).map(p=>[p.type,p.value]));
         return parts.year + "-" + parts.month + "-" + parts.day;
     }
-    function day(snapshot, includeCompleted) {
+    function day(snapshot, includeCompleted, {timed=true,whenever=true,hidePaths=false}={}) {
         if (snapshot.historyStatus === "Unavailable") throw Error("No captured history is available for this day.");
         const rows = snapshot.items.map((item,index) => ({
-            id:"day-" + index, text:[item.title,item.group].filter(Boolean).join("\n"), checked:item.isCompleted,
+            id:"day-" + index, compact:hidePaths, text:[item.title,hidePaths ? "" : item.group].filter(Boolean).join("\n"), checked:item.isCompleted,
             meta:[item.immediatelyAfter ? "Then" : "",item.time,
                 ["Workout","Permanent list"].includes(item.type) ? item.type : "",
+                item.type==="Appointment / event" && item.origin>snapshot.today ? "Upcoming" :
                 item.isLocked && !item.isCompleted ? (snapshot.historyStatus === "Captured" ? "Captured" : "Inactive") : "",
                 item.isCompleted && completionDate(item.completedAtUtc) > snapshot.date
                     ? "Completed " + date(completionDate(item.completedAtUtc)) : ""].filter(Boolean).join(" · "),
@@ -25,12 +26,12 @@
         }));
         const pending=rows.filter(r=>!r.checked), completed=rows.filter(r=>r.checked).sort((a,b)=>doneOrder(a.original,b.original));
         return { title:"Day Plan — " + date(snapshot.date), context:snapshot.historyStatus === "Captured" ? "Captured historical plan" : "",
-            sections:[{title:"Timed",rows:pending.filter(r=>r.original.time)},
-                {title:"Whenever",rows:pending.filter(r=>!r.original.time)},
+            sections:[{title:"Timed",rows:timed ? pending.filter(r=>r.original.time) : []},
+                {title:"Whenever",rows:whenever ? pending.filter(r=>!r.original.time) : []},
                 {title:"Completed",rows:includeCompleted ? completed : []}] };
     }
     function todo(view, includeCompleted) {
-        const e=view.entry, names={S:"Single to-do",T:"Single to-do",O:"To-do list",R:"To-do list",P:"Permanent list"};
+        const e=view.entry, single=["S","T"].includes(e.type);
         const identity=view.isTemplate ? "Blank template for future lists" : e.type === "P" ? "Permanent list" :
             view.occurrenceDate ? date(view.occurrenceDate) : e.date ? date(e.date) : "Unscheduled";
         let rows;
@@ -38,11 +39,26 @@
         else rows=view.items.map((item,index)=>({id:"todo-" + index,text:item.text,checked:!view.isTemplate && !!item.isChecked,
             meta:"",fragment:0,offset:0,group:!view.isTemplate && item.isChecked ? "Completed" : "Pending",original:item}));
         const pending=rows.filter(r=>!r.checked),completed=rows.filter(r=>r.checked).sort((a,b)=>doneOrder(a.original || {},b.original || {}));
-        return { title:["S","T"].includes(e.type) ? "To-do" : e.title,
-            context:[names[e.type],identity === names[e.type] ? "" : identity].filter(Boolean).join(" · "),
+        return { title:single ? "" : e.title, single,
+            context:["Permanent list","Unscheduled"].includes(identity) ? "" : identity,
             warning:view.isArchived ? "Archived occurrence: previous checkmarks are unavailable; current list contents are shown." : "",
             rows:pending.concat(includeCompleted ? completed : []) };
     }
+    // Combine independent tasks at the position of the first one. The renderer
+    // then measures, splits and duplicates this set exactly like a checklist.
+    function todoSets(snapshots,includeCompleted) {
+        const lists=snapshots.map(view=>todo(view,includeCompleted));
+        const singles=lists.filter(list=>list.single);
+        if(singles.length<2)return lists;
+        const visible=singles.filter(list=>list.rows.length);
+        const shared=visible.length && visible.every(list=>list.context===visible[0].context) ? visible[0].context : "";
+        const rows=visible.flatMap((list,index)=>list.rows.map(row=>({...row,
+            id:"single-"+index, meta:[shared ? "" : list.context,list.warning].filter(Boolean).join(" · ")
+        })));
+        const combined={title:"Single to-dos",single:true,context:shared,rows};
+        return lists.filter(list=>!list.single || list===singles[0]).map(list=>list.single?combined:list);
+    }
+
     // Long-edge duplex: a front slot's horizontal mirror is its matching back slot.
     // Every selected content card occurs once; empty slots carry no task/check state.
     const presets=Object.freeze({small:{height:80,slots:6},standard:{height:130,slots:4},tall:{height:260,slots:2}});
@@ -70,7 +86,7 @@
         }
         return result;
     }
-    const api={date,day,todo,sheets,presets};
+    const api={date,day,todo,todoSets,sheets,presets};
     if(typeof module !== "undefined" && module.exports) module.exports=api;
     else host.PlannerPrintModel=Object.freeze(api);
 })(globalThis);

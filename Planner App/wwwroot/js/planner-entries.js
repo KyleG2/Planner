@@ -118,6 +118,14 @@ window.PlannerEntries = (() => {
         dialog._plannerDirty = null;
         dialog.classList.toggle("is-manager",!!options.manager);
         dialog.innerHTML = `<form><h2 id="entry-dialog-title">${escape(title)}</h2>${content}<p class="dialog-error text-danger" role="alert"></p><div class="dialog-actions">${footer}</div></form>`;
+        if (options.manager) {
+            const close = document.createElement("button");
+            close.type = "button";
+            close.className = "btn-close";
+            close.setAttribute("aria-label","Close");
+            close.dataset.entryClose = "";
+            dialog.querySelector("h2").append(close);
+        }
         dialog.querySelector("form").onsubmit = event => { event.preventDefault(); if (!busy && (!blocked || options.local)) submit?.(); };
         dialog.querySelectorAll("[data-entry-close]").forEach(button => button.onclick = requestClose);
         fitViewport();
@@ -199,7 +207,7 @@ window.PlannerEntries = (() => {
             dayKind: null, weekdayMask: null, weekdayMode: null, sameTimeEveryDay: true, location: null, attendees: null, items: [], times: [] };
     }
     function describe(entry) {
-        if (entry.type === "P") return "A permanent list, outside your schedule";
+        if (entry.type === "P") return "A permanent list with optional scheduled dates";
         if (!entry.isScheduled) return "Not currently on the schedule";
         if (!entry.isRecurring) return date(entry.date) + (entry.time ? ` · ${time(entry.time)}` : "");
         if (entry.intervalEvery) {
@@ -215,7 +223,7 @@ window.PlannerEntries = (() => {
     function mountRecurrence(container, original, context) {
         const prefix = `repeat-${++nextForm}`;
         const field = (name, label, attributes, value) => `<div><label class="form-label" for="${prefix}-${name}">${label}</label><input id="${prefix}-${name}" class="form-control" data-field="${name}" ${attributes} value="${escape(value)}"></div>`;
-        container.innerHTML = `<div class="entry-repeat-choice mt-3"><label for="${prefix}-pattern" class="form-label">Repeat pattern</label><select id="${prefix}-pattern" data-field="repeat-pattern" class="form-select"><option value="weekdays">Weekdays and day categories</option><option value="interval">Every few days, weeks, months or years</option></select></div>
+        container.innerHTML = `<div class="entry-repeat-choice mt-3"><label for="${prefix}-pattern" class="form-label">Repeat pattern</label><select id="${prefix}-pattern" data-field="repeat-pattern" class="form-select"><option value="weekdays">Weekdays &amp; day category</option><option value="interval">Interval</option></select></div>
             <div class="entry-interval entry-recurrence-panel mt-3" hidden><div class="entry-fields">${field("every", "Repeat every", 'type="number" min="1" max="999" step="1" required', original.intervalEvery || 1)}<div><label for="${prefix}-unit" class="form-label">Unit</label><select id="${prefix}-unit" data-field="unit" class="form-select"><option value="D">Days</option><option value="W">Weeks</option><option value="M">Months</option><option value="Y">Years</option></select></div>${field("interval-start", "Starting on", `type="date" min="${original.intervalStartDate && original.intervalStartDate < context.today ? original.intervalStartDate : context.today}" max="${context.maxDate}" required`, original.intervalStartDate || context.today)}</div><p class="small text-muted mt-2">This replaces weekday and workday/holiday rules. Shorter months use their last valid day.</p></div>
             <div class="entry-recurrence"><h3 class="h6">Which days?</h3><label for="${prefix}-kind" class="form-label">Day category</label><select id="${prefix}-kind" data-field="kind" class="form-select"><option value="">No day category</option><option value="W">Workdays</option><option value="H">Holidays</option></select><div class="weekday-picker mt-3" role="group" aria-label="Days of the week">${days.map((day,n) => `<button class="weekday-choice" type="button" data-entry-bit="${1 << n}" aria-pressed="${!!((original.weekdayMask || 0) & (1 << n))}">${day}</button>`).join("")}</div><label for="${prefix}-mode" class="form-label mt-3">Combine the selected days</label><select id="${prefix}-mode" data-field="mode" class="form-select"><option value="O">Only on these weekdays</option><option value="A">In addition to these weekdays</option></select><p class="small text-muted mt-2">Choose a day category, weekdays, or both. Holidays take priority over workdays.</p></div><p class="text-danger mt-2" data-repeat-error role="alert" hidden></p>`;
         const get = name => container.querySelector(`[data-field="${name}"]`);
@@ -224,6 +232,29 @@ window.PlannerEntries = (() => {
         get("kind").value = original.dayKind || "";
         get("mode").value = original.weekdayMode || "O";
         const mask = () => [...container.querySelectorAll('[data-entry-bit][aria-pressed="true"]')].reduce((n,b) => n | Number(b.dataset.entryBit), 0) || null;
+        const picker=container.querySelector(".weekday-picker");
+        const join=document.createElement("div");
+        join.className="schedule-combine";
+        join.innerHTML='<button type="button" data-match="O"><svg width="24" height="18" viewBox="0 0 24 18" aria-hidden="true"><g stroke="currentColor" fill="none"><circle cx="8" cy="9" r="7"/><circle cx="16" cy="9" r="7"/></g><path fill="currentColor" d="M12 3Q6 9 12 15Q18 9 12 3"/></svg> Both</button><button type="button" data-match="A">+ Either</button>';
+        picker.before(join);
+        get("mode").hidden=get("mode").previousElementSibling.hidden=true;
+        for(const button of join.children) button.onclick=()=>{
+            get("mode").value=button.dataset.match;
+            get("mode").dispatchEvent(new Event("change",{bubbles:true}));
+        };
+        for(const b of picker.children) {
+            b.title=b.textContent;
+            b.setAttribute("aria-label",b.title);
+            b.textContent=b.title.slice(0,2);
+        }
+        const weekdays=document.createElement("button");
+        weekdays.className="btn btn-link btn-sm";
+        weekdays.type="button";weekdays.textContent="Mon–Fri";
+        weekdays.onclick=()=>{
+            for(const b of picker.children)b.setAttribute("aria-pressed",Number(b.dataset.entryBit)<32);
+            weekdays.dispatchEvent(new Event("change",{bubbles:true}));
+        };
+        picker.after(weekdays);
         let enabled = true;
         const interval = () => enabled && get("repeat-pattern").value === "interval";
         function sync(active = enabled) {
@@ -234,6 +265,10 @@ window.PlannerEntries = (() => {
                 panel.querySelectorAll("input,select,button").forEach(control => control.disabled = !visible);
             }
             get("mode").disabled = !enabled || interval() || !(get("kind").value && mask());
+            for(const b of join.children) {
+                b.disabled=get("mode").disabled;
+                b.setAttribute("aria-pressed",b.dataset.match===get("mode").value);
+            }
         }
         container.querySelectorAll("[data-entry-bit]").forEach(button => button.onclick = () => {
             button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") !== "true");

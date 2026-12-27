@@ -183,16 +183,7 @@
     text-overflow:ellipsis;
     white-space:nowrap;
 }
-.routine-chip.regular {
-    color:#395979;
-    background:#e4edf7;
-    border-left:2px solid var(--planner-regular);
-}
-.routine-chip.gym {
-    color:#89502d;
-    background:#f7e9df;
-    border-left:2px solid var(--planner-gym);
-}
+.routine-chip { border-left:2px solid var(--item-accent); }
 .more-routines {
     color:var(--planner-muted);
     font-size:.7rem;
@@ -241,6 +232,10 @@
     background:var(--planner-surface);
     border-radius:.6rem;
 }
+#day-classification-tools .day-classification { margin:1rem 0 0; }
+#day-classification-tools:not([hidden]) + .schedule-toolbar { border-top:0; }
+#day-classification-tools #reset-day-work-help { margin:.5rem 0 0; }
+#current-month .month-short { display:none; }
 .day-classification > span {
     font-size:.85rem;
     color:var(--planner-muted);
@@ -569,13 +564,10 @@ a.calendar-day:hover {
     color:#316449;
     border-left:2px solid #649377;
 }
-.day-routine-list .routine-card {
-    background:#f1f8f3;
-    border-left:4px solid #649377;
-}
+.day-routine-list .routine-card { border-left-width:4px; }
 .day-routine-list .routine-card:hover {
-    border-color:#407352;
-    box-shadow:0 0 0 1px #407352;
+    border-color:var(--item-accent);
+    box-shadow:0 0 0 1px var(--item-accent);
 }
 /* Fixed save notification above dialogs, centred and constrained to the viewport width. */
 .planner-toast {
@@ -622,3 +614,10 @@ a.calendar-day:hover {
 /* Today stays labelled; Current month adds a persistent target boundary without motion. */
 .calendar-today-label { font-size:.65rem; font-weight:700; }
 .calendar-day.is-today:target { box-shadow:inset 0 0 0 3px var(--planner-green); }
+
+#plan-reminders { scroll-margin-top: 5rem; }
+.push-help { border-top: 1px solid var(--planner-border); }
+.push-help summary { color:var(--planner-green-dark); font-weight:600; padding:.8rem 0; }
+.push-help li + li { margin-top:.55rem; }
+.push-help :is(ol,ul) { padding-left:1.3rem; }
+[data-push-feedback]:empty { display:none; }

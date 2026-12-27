@@ -38,6 +38,12 @@
     });
     // Render entry chips or day cards using server activity state, preserving origin dates for
     // multi-day list navigation.
+    function appointmentStatus(entry) {
+        const date=entry.originDate||entry.date,today=calendar.context.today;
+        if(entry.isAttended)return "Attended";
+        if(date>today)return "Upcoming";
+        return (Date.parse(today)-Date.parse(date))/86400000>5 ? "Attendance closed" : "Attendance not recorded";
+    }
     function render() {
         if (!calendar || current.selecting) return;
         root.querySelectorAll("a.calendar-day").forEach(cell => {
@@ -58,7 +64,7 @@
             if (!entries.length) return "";
             return `<section class="day-entry-section"><h2 class="h4 mb-3">${esc(groupName(group))}</h2><div class="day-entry-grid">${entries.map(e => {
                 const title = group === "todos" ? `<a class="entry-card-target" href="/Todos/Details/${e.id}?date=${e.originDate || day}&returnUrl=${encodeURIComponent(PlannerCalendarNavigation.dayUrl("edit", day, current.calendarMonth))}"><h3 class="entry-title">${esc(e.title)}</h3></a>` : `<button class="entry-open entry-card-target" data-open-entry="${e.id}"><h3 class="entry-title">${esc(e.title)}</h3></button>`;
-                return `<article class="day-entry-card type-${e.type} ${e.isActive ? "" : "entry-inactive"}"><span class="routine-type">${esc(ui.names[e.type])}</span>${title}${e.isAllDay ? "<p>All day</p>" : e.time ? `<p>${ui.time(e.time)}${e.endTime ? ` – ${ui.time(e.endTime)}${e.endTime < e.time ? " (next day)" : ""}` : ""}</p>` : ""}${e.location ? `<p>Location: ${esc(e.location)}</p>` : ""}${e.attendees ? `<p>With: ${esc(e.attendees)}</p>` : ""}<span class="entry-status">${e.isActive ? "Active" : e.isCompleted ? "Completed" : "Inactive"}</span>${e.type === "A" ? `<span class="entry-status ms-2">${e.isAttended ? "Attended" : "Attendance not recorded"}</span>` : ""}</article>`;
+                return `<article class="day-entry-card type-${e.type} ${e.type==="A"||e.isActive ? "" : "entry-inactive"}"><span class="routine-type">${esc(ui.names[e.type])}</span>${title}${e.isAllDay ? "<p>All day</p>" : e.time ? `<p>${ui.time(e.time)}${e.endTime ? ` – ${ui.time(e.endTime)}${e.endTime < e.time ? " (next day)" : ""}` : ""}</p>` : ""}${e.location ? `<p>Location: ${esc(e.location)}</p>` : ""}${e.attendees ? `<p>With: ${esc(e.attendees)}</p>` : ""}<span class="entry-status">${e.type==="A" ? appointmentStatus(e) : e.isActive ? "Active" : e.isCompleted ? "Completed" : "Inactive"}</span></article>`;
             }).join("")}</div></section>`;
         }).join("");
         root.querySelector("#day-view").append(holder);
@@ -79,53 +85,108 @@
     }
     // The manager can browse scheduled definitions or switch to a picker of existing schedulable to-
     // dos without creating a duplicate definition.
-    async function manage(group, page = 1, query = "", picker = false) {
+    async function manage(group, page = 1, query = "", picker = false, existing = null) {
         managerContext = { group,page,query,picker };
         const mine = ++managerSequence;
         // A quick selection can arrive before the initial calendar read. Wait for its context
         // and exclusions, and abandon this choice if the user selects a different manager.
         if (!calendar) { await loadCalendar(); if (!calendar || mine !== managerSequence) return; }
-        const dialog = ui.showDialog(picker ? group === "A" ? "Choose an appointment" : "Choose a to-do" : `Manage ${groupName(group)}${current.activeDate && !picker ? " for this day" : ""}`, `<div class="d-flex gap-2 flex-wrap entry-manager-actions">${group === "todos" ? `<button type="button" class="btn btn-primary entry-manager-mode" id="entry-add-existing">${picker ? "Edit scheduled to-dos" : "+ Add existing to-do"}</button><a class="btn btn-outline-primary" href="/Todos/Create">Create a to-do</a>` : '<button type="button" class="btn btn-primary" id="entry-add-new">+ Add</button>' + (group==="A"?'<button type="button" class="btn btn-outline-primary" id="entry-existing-appointment">'+(picker?'Edit scheduled appointments':'Add existing appointment')+'</button>':"")}</div><div data-entry-manager-search><label class="form-label mt-3" for="entry-manager-query">Search by name</label><div class="d-flex gap-2"><input class="form-control" id="entry-manager-query" maxlength="150" value="${esc(query)}"><button class="btn btn-outline-secondary" type="submit">Search</button></div></div><p class="small text-muted mt-2 entry-manager-help">${picker ? "Select a list to choose its weekdays or add it to an individual date. Permanent lists schedule a compact link to their shared checklist." : current.activeDate ? "Manage this date. Repeating items are hidden only on this day; one-off appointments are deleted." : "Remove all calendar occurrences here. Repeating items can be permanently deleted from their edit screen."}</p><div class="entry-manager-list" aria-live="polite">Loading…</div><nav class="entry-manager-pages" aria-label="Result pages"></nav>`, '<button class="btn btn-outline-secondary" type="button" data-entry-close>Done</button>', () => manage(group, 1, dialog.querySelector("#entry-manager-query").value, picker), { manager:true });
+        const day = current.activeDate;
+        const locked = day && day < calendar.context.today;
+        const noun = group === "todos" ? "to-do" : "appointment or event";
+        const title = picker ? "Choose " + (group === "todos" ? "a to-do" : "an appointment or event")
+            : "Manage " + groupName(group).toLowerCase();
+        const addLabel = picker ? "Back to scheduled items" : "+ Add existing " + noun;
+        const actions = group === "todos"
+            ? `<button type="button" class="btn btn-primary" id="entry-add-existing">${addLabel}</button>
+               <a class="btn btn-outline-primary" href="/Todos/Create">Create a to-do</a>`
+            : `<button type="button" class="btn btn-primary" id="entry-existing-appointment">${addLabel}</button>
+               <button type="button" class="btn btn-outline-primary" id="entry-add-new">Create an appointment or event</button>`;
+        const dialog = existing || ui.showDialog(title, `
+            <p class="manager-scope">${day ? ui.date(day) : "All dates"}${locked ? " · Read only" : ""}</p>
+            <div class="entry-manager-actions" ${locked ? "hidden" : ""}>${actions}</div>
+            <div data-entry-manager-search><label class="form-label" for="entry-manager-query">Search by name</label>
+                <div class="d-flex gap-2"><input class="form-control" id="entry-manager-query" maxlength="150" value="${esc(query)}">
+                <button class="btn btn-outline-secondary" type="submit">Search</button></div></div>
+            <div class="entry-manager-list" aria-live="polite">Loading…</div>
+            <nav class="entry-manager-pages" aria-label="Result pages" hidden></nav>`,
+            '<button class="btn btn-outline-secondary" type="button" data-entry-close>Done</button>',
+            () => manage(group, 1, dialog.querySelector("#entry-manager-query").value, picker,dialog), { manager:true });
+        const field=dialog.querySelector("#entry-manager-query");
+        if(!existing) PlannerUi.liveSearch(field,()=>manage(group,1,field.value,picker,dialog),()=>managerSequence++);
         if (group === "todos") dialog.querySelector("#entry-add-existing").onclick = () => manage("todos", 1, "", !picker);
         else dialog.querySelector("#entry-add-new").onclick = () => edit(null, group);
         if(group==="A")dialog.querySelector("#entry-existing-appointment").onclick=()=>manage("A",1,"",!picker);
         try {
-            const result = await ui.request(`/Entries/Search?scope=${group === "todos" ? picker ? "schedulable" : "scheduledTodos" : "all"}&type=${group === "todos" ? "" : group}&active=false&page=${page}&name=${encodeURIComponent(query)}${current.activeDate && !picker ? `&start=${current.activeDate}&end=${current.activeDate}` : ""}`);
-            if (mine !== managerSequence || !dialog.open) return;
+            const result = await ui.request(`/Entries/Search?scope=${group === "todos" ? picker ? "schedulable" : "scheduledTodos" : picker ? "all" : "scheduled"}&type=${group === "todos" ? "" : group}&active=false&page=${page}&name=${encodeURIComponent(query)}${current.activeDate && !picker ? `&start=${current.activeDate}&end=${current.activeDate}` : ""}`);
+            if (mine !== managerSequence || !dialog.open || !field.isConnected) return;
             calendar.context = result.context;
-            // A short date-specific appointment list needs Add, not a dominant search form.
-            // Keep an active query visible even when it has no matches, and retain search in pickers.
-            dialog.querySelector("[data-entry-manager-search]").hidden =
-                group === "A" && !!current.activeDate && !picker && !query.trim() && result.totalPages <= 1;
-            dialog.querySelector(".entry-manager-list").innerHTML = result.items.map(e => `<div class="entry-manager-row ${e.isActive ? "" : "entry-inactive"}"><div><strong>${esc(e.title)}</strong><small>${esc(ui.names[e.type])} · ${e.isScheduled ? ui.date(e.date) : "Not scheduled"}</small></div><button class="btn btn-sm btn-outline-primary" type="button" data-edit="${e.id}">${picker ? "Choose" : "Edit"}</button>${!picker ? `<button class="btn btn-sm btn-outline-danger entry-manager-remove" type="button" data-remove="${e.id}" aria-label="Remove ${esc(e.title)}" ${!e.isScheduled ? "disabled" : ""}>×</button>` : ""}</div>`).join("") || '<p class="text-muted p-3">No entries found.</p>';
+            dialog.querySelector("[data-entry-manager-search]").hidden = !query && result.totalCount <= 5 && document.activeElement!==field;
+            const list = dialog.querySelector(".entry-manager-list");
+            list.innerHTML = result.items.map(e => {
+                const hide = day && (e.isRecurring || e.type === "P");
+                const remove = hide ? "Hide on this day" : "Remove from schedule";
+                const summary = e.isScheduled ? [e.date && ui.date(e.date),e.isAllDay ? "All day" : ui.time(e.time),e.isRecurring && "Repeats"].filter(Boolean).join(" · ") || "Scheduled" : "Not scheduled";
+                const details = group === "todos" ? "Edit to-do" : "Edit appointment";
+                return `<div class="entry-manager-row type-${esc(e.type)}">
+                    <div><strong>${esc(e.title)}</strong><small>${esc(ui.names[e.type])} · ${esc(summary)}</small></div>
+                    <div class="manage-item-actions">${locked ? "" : picker
+                        ? `<button class="btn btn-outline-primary" type="button" data-edit="${e.id}">Choose</button>`
+                        : `<button type="button" class="btn btn-sm btn-outline-secondary" data-edit="${e.id}">${details}</button>
+                           <button type="button" class="btn btn-sm btn-outline-primary" data-schedule-entry="${e.id}">Edit schedule</button>
+                           ${e.isScheduled ? `<button class="entry-manager-remove" type="button" data-remove="${e.id}" title="${remove}" aria-label="${remove} — ${esc(e.title)}">×</button>` : ""}`}
+                    </div></div>`;
+            }).join("") || `<p class="text-muted my-2">${query.trim() ? 'No matches. <button type="button" class="btn btn-link" data-clear>Clear search</button>' :
+                picker ? "No existing items available." : "No " + groupName(group).toLowerCase() + " scheduled" + (day ? " for this day." : ".")}</p>`;
+            if (list.querySelector("[data-clear]")) list.querySelector("[data-clear]").onclick = () => manage(group,1,"",picker);
+            const refresh = async () => { await loadCalendar(); await manage(group,page,query,picker); };
+            dialog.querySelectorAll("[data-schedule-entry]").forEach(button => button.onclick = async () => {
+                const id = Number(button.dataset.scheduleEntry);
+                const origin = day && (result.items.find(e => e.id === id)?.date || day);
+                try {
+                    if (group === "A") return await edit(id, group, false, true, origin);
+                    await PlannerSchedule.open("E",id,{date:day,occurrence:origin,after:refresh});
+                } catch (error) { ui.error(error.message); }
+            });
             if (current.activeDate && !picker) {
                 const hidden = (calendar.hiddenItems || []).filter(e => e.date === current.activeDate && groupOf(e.type) === group &&
                     (!query.trim() || e.title.toLowerCase().includes(query.trim().toLowerCase())));
                 if (hidden.length) {
                     dialog.querySelector(".entry-manager-list").insertAdjacentHTML("beforeend",
-                        `<details class="entry-hidden-items"><summary>Hidden on this day (${hidden.length})</summary><p class="small text-muted">Restore the repeating rule for an item without changing its other dates.</p>${hidden.map(e => `<div class="entry-manager-row"><div><strong>${esc(e.title)}</strong>${e.canRestore ? "" : '<small class="text-muted">This date is read only.</small>'}</div><button type="button" class="btn btn-sm btn-outline-primary" data-restore-hidden="${e.id}" ${e.canRestore ? "" : "disabled"}>Restore rule</button></div>`).join("")}</details>`);
+                        `<details class="entry-hidden-items"><summary>Hidden on this day (${hidden.length})</summary><p class="small text-muted">Restore the repeating rule for an item without changing its other dates.</p>${hidden.map(e => `<div class="entry-manager-row"><div><strong>${esc(e.title)}</strong>${e.canRestore ? "" : '<small class="text-muted">This date is read only.</small>'}</div><button type="button" class="btn btn-sm btn-outline-primary" data-restore-hidden="${e.id}" ${e.canRestore ? "" : "disabled"}>Restore on this day</button></div>`).join("")}</details>`);
                     dialog.querySelectorAll("[data-restore-hidden]").forEach(button => button.onclick = () => {
                         const entry = hidden.find(e => e.id === Number(button.dataset.restoreHidden));
                         ui.confirm("Restore repeating rule?", `Remove the hidden-date choice for "${entry.title}" on ${ui.date(entry.date)}? Its repeating rule will decide whether it appears.`,
-                            () => action(entry, { action:"Date", date:entry.date, selected:null }, () => manage(group,page,query,picker)), "Restore rule");
+                            () => action(entry, { action:"Date", date:entry.date, selected:null }, () => manage(group,page,query,picker)), "Restore on this day");
                     });
                 }
             }
-            dialog.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => edit(Number(b.dataset.edit), group, picker));
+            dialog.querySelectorAll("[data-edit]").forEach(b => b.onclick = async () => {
+                const id=Number(b.dataset.edit), entry=result.items.find(e=>e.id===id);
+                if(picker && entry?.type==="P"){
+                    try {
+                        await PlannerSchedule.open("E",id,{date:day,after:async()=>{
+                            await Promise.all([loadCalendar(),manage("todos")]);
+                        }});
+                    } catch(error){ui.error(error.message);}
+                    return;
+                }
+                return edit(id,group,picker);
+            });
             dialog.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => {
                 const entry = result.items.find(e => e.id === Number(b.dataset.remove));
-                if(entry.type==="P")return ui.request("/Entries/Data/"+entry.id).then(view=>PlannerActions.listDate(view,current.activeDate,()=>manage("todos")));
-                const deleting = entry.type === "A" && !entry.isRecurring;
-                if(deleting)return PlannerActions.retire("E",entry.id,entry.version,calendar.context.calendarVersion,entry.title,()=>manage(group),ui.names[entry.type].toLowerCase());
-                const day = current.activeDate;
-                const command = deleting ? { action: "Delete" } : day ? { action: "HideOccurrence", date: calendar.items.find(e => e.id === entry.id && e.date === day)?.originDate || day } : { action: "RemoveSchedule" };
-                const explanation = deleting ? `Permanently delete “${entry.title}”? This is a one-off appointment or event.` : day ? `Hide “${entry.title}” on ${ui.date(day)}? Other dates remain unchanged. ${group === "todos" ? "The to-do remains in your library." : "To delete the entire repeating entry, use Delete in its edit screen."}` : `Remove every calendar occurrence of “${entry.title}”? ${group === "todos" ? "The to-do stays in your library." : "Its details are kept; use Edit to schedule it again, or delete it permanently."}`;
-                ui.confirm(deleting ? "Delete appointment or event?" : day ? "Hide on this day?" : "Remove from schedule?", explanation, () => action(entry, command, () => manage(group,page,query,picker)), deleting ? "Delete" : day ? "Hide on this day" : "Remove from schedule", true);
+                const hide = day && (entry.isRecurring || entry.type === "P");
+                const label = hide ? "Hide on this day" : "Remove from schedule";
+                const command = hide ? {action:"HideOccurrence",date:entry.date || day}
+                    : {action:"RemoveSchedule"};
+                const explanation = hide ? `Hide “${entry.title}” on ${ui.date(day)}? Other dates stay scheduled.`
+                    : `Remove “${entry.title}” from the calendar? You can schedule it again later.`;
+                ui.confirm(label + "?", explanation, () => action(entry,command,() => manage(group,page,query,picker)),label,true);
             });
             ui.pages(dialog.querySelector(".entry-manager-pages"), result.pageNumber, result.totalPages, p => manage(group, p, query, picker));
         } catch (error) { if (mine === managerSequence) ui.error(error.message); }
     }
-    async function edit(id, group, adding = false) {
+    async function edit(id, group, adding = false, scheduling = false, origin = null) {
         ++managerSequence;
         const parent = ui.captureDialog(), context = { ...managerContext };
         returnToManager = async (saved = false) => {
@@ -134,13 +195,16 @@
         };
         try {
             let view = id ? await ui.request(`/Entries/Data/${id}`) : null;
-            if(adding&&view?.entry.type==="A")return PlannerActions.transfer(view,current.activeDate,()=>manage("A"));
-            if(view?.entry.type==="P")return PlannerActions.listDate(view,current.activeDate,()=>manage("todos"));
+            if(id&&view.entry.type==="A"&&(scheduling||adding)){
+                return await PlannerSchedule.open("E",id,{occurrence:origin,date:adding?current.activeDate:null,
+                    after:async()=>{await loadCalendar();await returnToManager(true);}});
+            }
+            if(adding && view?.entry.type==="P")return PlannerActions.listDate(view,current.activeDate,()=>manage("todos"));
             if (id && !adding && view?.entry.type !== "A") {
                 location.href="/Drafts/Edit?"+new URLSearchParams({kind:"E",sourceId:id,returnUrl:location.pathname+location.search});return;
             }
             group ||= groupOf(view?.entry.type);
-            return await editView(view, id, group, adding);
+            return await editView(view, id, group, adding, scheduling || adding);
         } catch (error) {
             if (id && group === "todos" && error.status === 400) {
                 try {
@@ -153,65 +217,65 @@
     }
     // Edit the definition through the shared form while keeping schedule removal, date exceptions
     // and permanent deletion as distinct commands.
-    async function editView(view, id, group, adding) {
-        const context = view?.context || calendar.context, entry = view?.entry || ui.blank(group, context);
+    async function editView(view, id, group, adding, scheduling = false, from = null) {
+        const context = view?.context || await ui.request("/Entries/Context"), entry = view?.entry || ui.blank(group, context);
         group ||= groupOf(entry.type);
         if (!id && current.activeDate && current.activeDate >= context.today && entry.type === "A") entry.date = current.activeDate;
         if (id && entry.type!=="A") return PlannerSchedule.open("E",id,{date:current.activeDate,occurrence:!adding && current.activeDate && view.occurrenceDate===current.activeDate?current.activeDate:null,after:async()=>{await loadCalendar();await returnToManager(true);}});
-        if (adding) entry.isScheduled = true;
-        const creationToken = crypto.randomUUID();
-        const dialog = ui.showDialog(id ? `Edit ${ui.names[entry.type].toLowerCase()}` : `Add ${ui.names[entry.type].toLowerCase()}`, '<div id="managed-entry-form"></div>', `${id && entry.type === "R" ? '<button type="button" class="btn btn-outline-primary me-auto" id="entry-manual-date">Add to an individual day</button>' : ""}${ui.cancel}${ui.save}`, () => {
-            const definition = form.read(); if (!definition) return;
-            ui.write(`/Entries/Save${id ? `/${id}` : ""}`, { creationToken, expectedVersion: entry.version, calendarVersion: context.calendarVersion, definition }, async () => { await loadCalendar(); await returnToManager(true); window.PlannerToast?.("Changes saved."); });
+        let reminderChoice,assignment;
+        const stage={};
+        const creationToken=crypto.randomUUID();
+        const dialog=ui.showDialog(id?"Edit appointment":"Add appointment / event",
+            '<fieldset id="managed-entry-form"></fieldset><div data-appointment-reminders></div>',ui.cancel+ui.save,()=>{
+            const definition=form.read(false,true,true);
+            if(!definition.title){ui.error("Enter a title.");return;}
+            for(const key of ["date","time","endTime","sameTimeEveryDay","times","isScheduled","isRecurring",
+                "isAllDay","dayKind","weekdayMask","weekdayMode","intervalStartDate","intervalEvery","intervalUnit"])
+                definition[key]=entry[key];
+            if(!id){
+                if(!editor.validate())return;
+                definition.assignment=editor.read();
+                definition.isScheduled=false;
+            }
+            ui.write(id?"/Entries/Save/"+id:"/Entries/Save",{creationToken,expectedVersion:entry.version,calendarVersion:context.calendarVersion,definition},async result=>{
+                await loadCalendar();
+                const finish=()=>returnToManager(true);
+                if(stage.value&&result.id){
+                    try{await window.PlannerReminders.commit({...stage.value,id:result.id});}
+                    catch(error){window.alert("Appointment saved. Check reminders. "+error.message);}
+                    await finish();
+                }else if(reminderChoice?.checked&&result.id)window.PlannerReminders.afterSave("E",result.id,definition.assignment.repeat,finish);
+                else await finish();
+                window.PlannerToast?.("Changes saved.");
+            });
         });
-        if (id && ["A", "T"].includes(entry.type)) {
+        if (id && !scheduling && ["A", "T"].includes(entry.type)) {
             const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-sm btn-danger entry-delete-definition";
             remove.textContent = entry.type === "A" ? "Delete appointment / event" : "Delete to-do";
             remove.onclick=()=>PlannerActions.retire("E",entry.id,entry.version,context.calendarVersion,entry.title,()=>manage(group),ui.names[entry.type].toLowerCase());
             dialog.querySelector("#managed-entry-form").before(remove);
         }
-        const form = ui.mountForm(dialog.querySelector("#managed-entry-form"), entry, context, { draftOrder:true, schedulingOnly:adding && entry.type !== "A" });
-        if(adding && entry.type !== "A") {
-            const summary=document.createElement("p");summary.textContent=entry.title+" — Choose when it appears. Edit its contents from its to-do page.";
-            dialog.querySelector("#managed-entry-form").before(summary);
+        const series=dialog.querySelector("#managed-entry-form");
+        const form = ui.mountForm(series, entry, context, { draftOrder:true, schedulingOnly:scheduling });
+        series.querySelector(".entry-definition").classList.add("appointment-details");
+        dialog.querySelector("form").noValidate=true;
+        let editor;
+        if(!id){
+            assignment=PlannerSchedule.fromEntry(entry);
+            editor=PlannerSchedule.mount(dialog.querySelector("[data-appointment-reminders]"),assignment,context,{type:"A",stage});
+            reminderChoice=window.PlannerReminders?.pending(editor.reminders,false,stage);
+        }else if(entry.isScheduled){
+            const duplicate=document.createElement("button");
+            duplicate.type="button";duplicate.className="btn btn-outline-primary mt-3";
+            duplicate.textContent="Duplicate appointment";
+            duplicate.onclick=()=>{
+                if(dialog._plannerDirty?.()){ui.error("Save your edits before duplicating.");return;}
+                PlannerActions.transfer(view,current.activeDate,async()=>{await loadCalendar();await returnToManager(true);});
+            };
+            series.after(duplicate);
         }
-        const originalDefinition = JSON.stringify(form.read(false,true));
-        const canLeaveDefinition = () => {
-            if (JSON.stringify(form.read(false,true)) !== originalDefinition) {
-                ui.error("Save your changes before changing individual dates."); return false;
-            }
-            return true;
-        };
-        ui.guardDraft(dialog,() => form.read(false,true),() => returnToManager());
+        ui.guardDraft(dialog,()=>[form.read(false,true,true),editor?.read(),reminderChoice?.checked,stage.value],()=>returnToManager());
         ui.focusDialog(dialog.querySelector('[data-field="title"]'));
-
-        const exceptions = (entry.dates || []).filter(d => d.date >= context.today && (!entry.completedThroughDate || d.date > entry.completedThroughDate));
-        if (entry.isRecurring && exceptions.length) {
-            const changes = document.createElement("details");
-            changes.innerHTML = `<summary>Individual date changes · ${exceptions.length}</summary><p class="small text-muted mt-2">Restore a date to let the repeating rule decide whether it appears.</p>${exceptions.map(d => `<div class="d-flex align-items-center justify-content-between gap-2 mb-2"><span>${ui.date(d.date)} · ${d.isIncluded ? "Added" : "Hidden"}</span><button class="btn btn-sm btn-outline-secondary" type="button" data-restore-date="${d.date}">Restore rule</button></div>`).join("")}`;
-            dialog.querySelector("#managed-entry-form").append(changes);
-            changes.querySelectorAll("[data-restore-date]").forEach(button => button.onclick = async () => {
-                if (!canLeaveDefinition()) return;
-                ui.confirm("Restore repeating rule?", `Remove the individual date choice for ${ui.date(button.dataset.restoreDate)}?`, () => action(entry, { action: "Date", date: button.dataset.restoreDate, selected: null }, () => manage(group)), "Restore rule");
-            });
-        }
-        if (dialog.querySelector("#entry-manual-date")) dialog.querySelector("#entry-manual-date").onclick = async () => {
-            if (!canLeaveDefinition()) return;
-            const parent = ui.captureDialog();
-            manualDate(entry, context, () => parent.restore());
-        };
-    }
-    // A date exception can explicitly include/exclude an occurrence or restore its underlying
-    // repeating rule.
-    function manualDate(entry, context, back) {
-        let earliest = context.today;
-        if (entry.completedThroughDate && entry.completedThroughDate >= earliest) {
-            const date = new Date(entry.completedThroughDate + "T12:00:00Z"); date.setUTCDate(date.getUTCDate() + 1); earliest = date.toISOString().slice(0, 10);
-        }
-        if (earliest > context.maxDate) { ui.error("All dates within the planning limit have already been completed."); return; }
-        const chosen = current.activeDate && current.activeDate >= earliest ? current.activeDate : earliest;
-        const dialog = ui.showDialog("Add list to a day", `<p>${esc(entry.title)}</p><label for="entry-picked-date" class="form-label">Date</label><input class="form-control" id="entry-picked-date" type="date" min="${earliest}" max="${context.maxDate}" value="${chosen}" required><p class="small text-muted mt-3">Adds this date without changing the repeating rule.</p>`, ui.cancel + ui.save, () => action(entry, { action: "Date", date: dialog.querySelector("#entry-picked-date").value, selected: true }, () => returnToManager(true)), { onCancel:back });
-        ui.guardDraft(dialog,() => ({ date:dialog.querySelector("#entry-picked-date").value }),back);
     }
     document.addEventListener("planner:timing-closed", event => { if (event.detail.kind === "E") { edit(event.detail.id); } });
     root.querySelectorAll("[data-manage-entries]").forEach(b => b.onclick = () => {

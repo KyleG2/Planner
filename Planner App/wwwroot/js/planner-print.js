@@ -7,8 +7,9 @@
     const output=$("#print-pages"),measure=$("#print-measure"),button=$("#print-button");
     const completed=$("#print-completed"),guides=$("#print-guides"),duplex=$("#print-duplex");
     const size=$("#print-size"),notes=$("#print-notes"),copies=$("#print-copies"),separate=$("#print-separate");
+    const timed=$("#print-timed"),whenever=$("#print-whenever"),hidePaths=$("#print-hidePaths");
     const snapshots=Array.isArray(data.snapshot)?data.snapshot:[data.snapshot];
-    const checks=[["completed",completed],["guides",guides],["duplex",duplex],["separate",separate]],values=[["size",size],["notes",notes],["copies",copies]];
+    const checks=[["completed",completed],["timed",timed],["whenever",whenever],["hidePaths",hidePaths],["guides",guides],["duplex",duplex],["separate",separate]],values=[["size",size],["notes",notes],["copies",copies]];
     const sidebar=$("#print-options-panel"),placeholder=$("#print-placeholder"),refresh=$("#print-refresh");
     let generation=0,ready=false,selectionMatches=true;
     const segmenter=typeof Intl.Segmenter==="function"?new Intl.Segmenter("en",{granularity:"grapheme"}):null;
@@ -60,10 +61,10 @@
     if(weekLink) {
         function updateWeekLink() {
             const url=new URL(weekLink.href);
-            url.searchParams.set("completed",String(completed.checked));
+            writeOptions(url.searchParams);
             weekLink.href=url.pathname+url.search;
         }
-        completed.addEventListener("change",updateWeekLink);
+        for(const [,input] of checks)input?.addEventListener("change",updateWeekLink);
         updateWeekLink();
     }
 
@@ -73,7 +74,7 @@
     }
     const limit=p=>p.footer.getBoundingClientRect().top-4;
     function rowElement(row) {
-        const el=node("div","print-row");el.dataset.rowId=row.id;el.dataset.fragment=String(row.fragment);
+        const el=node("div",row.compact?"print-row compact":"print-row");el.dataset.rowId=row.id;el.dataset.fragment=String(row.fragment);
         el.dataset.offset=String(row.offset);el.dataset.group=row.group||"";
         const check=node("span","print-check"+(row.fragment?" continued":""),row.fragment?"↪":row.checked?"✓":"");
         check.setAttribute("aria-label",row.fragment?"Continuation":row.checked?"Completed":"Not completed");
@@ -86,7 +87,7 @@
     }
     function addRow(holder,row) {
         let heading;const previous=holder.querySelector(".print-row:last-of-type");
-        if(row.group==="Completed"&&previous?.dataset.group!=="Completed") {heading=node("h3","print-card-group","Completed");holder.append(heading);}
+        if(!row.single&&row.group==="Completed"&&previous?.dataset.group!=="Completed") {heading=node("h3","print-card-group","Completed");holder.append(heading);}
         const el=rowElement(row);holder.append(el);return {el,remove(){el.remove();heading?.remove();}};
     }
     // Keep ordinary rows intact. Oversized items continue at grapheme boundaries with explicit
@@ -109,11 +110,30 @@
         }
         return count;
     }
+    // A section on its own reads down the left column and then down the right.
+    // Measure at final width, then balance whole rows without changing reading order.
+    function spreadSection(block,title,queue,bottom,allowSplit) {
+        const section=node("section","print-section"),columns=node("div","print-day-columns");
+        const left=node("div","print-rows"),right=node("div","print-rows");
+        columns.append(left,right);section.append(node("h2","",title),columns);block.append(section);
+        const count=fill(queue,left,bottom,allowSplit);
+        if(!count){section.remove();return 0;}
+        const extra=fill(queue,right,bottom,allowSplit);
+        while(left.childElementCount>1) {
+            const row=left.lastElementChild;
+            if(right.getBoundingClientRect().bottom+row.getBoundingClientRect().height>
+                left.getBoundingClientRect().bottom)break;
+            right.prepend(row);
+        }
+        return count+extra;
+    }
     function dayPages() {
+        if(!timed.checked&&!whenever.checked&&!completed.checked)
+            throw Error("Select at least one section to print.");
         const pages=[];let last,count=0;
         function next(){last=page();pages.push(last);if(pages.length>2000)throw Error("This printout is too large to prepare in one job.");}
         snapshots.forEach((snapshot,index)=>{
-            const plan=model.day(snapshot,completed.checked),queues=plan.sections.map(s=>s.rows.map(r=>({...r,id:index+"-"+r.id})));
+            const plan=model.day(snapshot,completed.checked,{timed:timed.checked,whenever:whenever.checked,hidePaths:hidePaths.checked}),queues=plan.sections.map(s=>s.rows.map(r=>({...r,id:index+"-"+r.id})));
             count+=queues.reduce((sum,q)=>sum+q.length,0);
             if(!last||separate?.checked)next();
             let continued=false,again=true;
@@ -122,19 +142,19 @@
                 block.append(node("h1","",plan.title+(continued?" - continued":"")));
                 if(plan.context)block.append(node("p","print-context",plan.context));
                 last.body.append(block);let progress=0;
-                const active=[0,1].filter(i=>queues[i].length);
-                if(active.length) {
-                    const columns=node("div","print-day-columns"+(active.length===1?" single":""));block.append(columns);
-                    for(const i of active) {
+                const active=[0,1,2].filter(i=>queues[i].length);
+                if(active.length===1) {
+                    const i=active[0];
+                    progress=spreadSection(block,plan.sections[i].title,queues[i],limit(last),fresh);
+                } else if(active.length) {
+                    const columns=node("div","print-day-columns");block.append(columns);
+                    for(const i of active.slice(0,2)) {
                         const section=node("section","print-section"),rows=node("div","print-rows");
                         section.append(node("h2","",plan.sections[i].title),rows);columns.append(section);
                         const filled=fill(queues[i],rows,limit(last),fresh);progress+=filled;if(!filled)section.remove();
                     }
-                }
-                if(!queues[0].length&&!queues[1].length&&queues[2].length) {
-                    const section=node("section","print-section print-completed-section"),rows=node("div","print-rows");
-                    section.append(node("h2","","Completed"),rows);block.append(section);
-                    const filled=fill(queues[2],rows,limit(last),fresh&&!progress);progress+=filled;if(!filled)section.remove();
+                    if(active.length===3&&!queues[0].length&&!queues[1].length)
+                        progress+=spreadSection(block,plan.sections[2].title,queues[2],limit(last),false);
                 }
                 if(!plan.sections.some(s=>s.rows.length)) {
                     const text=node("p","print-empty","No actions match these print options.");block.append(text);
@@ -154,36 +174,43 @@
         const cards=[],probe=page();let cutouts=0;
         const grid=node("div","print-card-grid");probe.body.append(grid);
         const bottom=card=>{const s=getComputedStyle(card);return card.getBoundingClientRect().bottom-parseFloat(s.paddingBottom)-parseFloat(s.borderBottomWidth)-1;};
-        snapshots.forEach((snapshot,index)=>{
-            const list=model.todo(snapshot,completed.checked);
+        model.todoSets(snapshots,completed.checked).forEach((list,index)=>{
             for(let copy=1;copy<=copyCount;copy++) {
-                const queue=list.rows.map(r=>({...r,id:index+"-"+copy+"-"+r.id})),set=[];
+                let needsCounter=false;
+                const queue=list.rows.map(r=>({...r,single:list.single,id:index+"-"+copy+"-"+r.id})),set=[];
                 function create() {
                     const card=node("article","print-card"+(guides.checked?" guides":""));card.dataset.setKey=index+"-"+copy;
-                    card.append(node("h2","",list.title),node("p","print-card-context",list.context));
-                    if(snapshots.length>1||copyCount>1)card.append(node("p","print-card-context","Selection "+(index+1)+" of "+snapshots.length+" · Copy "+copy+" of "+copyCount));
-                    card.append(node("p","print-card-counter","Card 0000 of 0000"));
+                    if(list.title) card.append(node("h2","",list.title));
+                    if(list.context) card.append(node("p","print-card-context",list.context));
+                    if(needsCounter) card.append(node("p","print-card-counter","Card 0000 of 0000"));
                     if(list.warning)card.append(node("p","print-card-warning",list.warning));
                     const rows=node("div","print-card-rows");card.append(rows);grid.append(card);return {card,rows};
                 }
-                do {
-                    const {card,rows}=create();
-                    if(queue.length){if(!fill(queue,rows,bottom(card),true))throw Error("A card cannot fit its title and content at a readable size. Choose a taller card.");}
-                    else rows.append(node("p","print-empty","No items match these print options."));
-                    if(rows.getBoundingClientRect().bottom>bottom(card))throw Error("The card heading is too long for this size. Choose a taller card.");
-                    card.remove();set.push(card);if(cards.length+set.length>4000)throw Error("This selection is too large to prepare in one print job.");
-                } while(queue.length);
-                if(noteCount) {
-                    const note=node("div","print-notes");note.append(node("h3","","Notes"));
-                    for(let line=0;line<noteCount;line++)note.append(node("div","print-note-line"));
-                    let card=set.at(-1);grid.append(card);card.append(note);
-                    if(note.getBoundingClientRect().bottom>bottom(card)) {
-                        note.remove();card.remove();const extra=create();card=extra.card;card.append(note);set.push(card);
-                        if(note.getBoundingClientRect().bottom>bottom(card))throw Error("Notes and this title cannot fit at this size. Choose fewer lines or a taller card.");
+                // Measure without a counter first. Reflow only lists that need continuation cards.
+                for (;;) {
+                    do {
+                        const {card,rows}=create();
+                        if(queue.length){if(!fill(queue,rows,bottom(card),true))throw Error("A card cannot fit its title and content at a readable size. Choose a taller card.");}
+                        else rows.append(node("p","print-empty","No items match these print options."));
+                        if(rows.getBoundingClientRect().bottom>bottom(card))throw Error("The card heading is too long for this size. Choose a taller card.");
+                        card.remove();set.push(card);if(cards.length+set.length>4000)throw Error("This selection is too large to prepare in one print job.");
+                    } while(queue.length);
+                    if(noteCount) {
+                        const note=node("div","print-notes");note.append(node("h3","","Notes"));
+                        for(let line=0;line<noteCount;line++)note.append(node("div","print-note-line"));
+                        let card=set.at(-1);grid.append(card);card.append(note);
+                        if(note.getBoundingClientRect().bottom>bottom(card)) {
+                            note.remove();card.remove();const extra=create();card=extra.card;card.append(note);set.push(card);
+                            if(note.getBoundingClientRect().bottom>bottom(card))throw Error("Notes and this title cannot fit at this size. Choose fewer lines or a taller card.");
+                        }
+                        card.remove();
                     }
-                    card.remove();
+                    if(needsCounter || set.length===1) break;
+                    needsCounter=true;
+                    set.length=0;
+                    queue.push(...list.rows.map(r=>({...r,single:list.single,id:index+"-"+copy+"-"+r.id})));
                 }
-                set.forEach((c,i)=>c.querySelector(".print-card-counter").textContent="Card "+(i+1)+" of "+set.length);
+                if(set.length>1) set.forEach((c,i)=>c.querySelector(".print-card-counter").textContent="Card "+(i+1)+" of "+set.length);
                 cutouts+=duplex.checked?Math.ceil(set.length/2):set.length;cards.push(...set);
             }
         });
@@ -192,8 +219,8 @@
             const p=page(),slots=node("div","print-card-grid");p.body.append(slots);
             packedPage.slots.forEach(card=>slots.append(card||node("div","print-card-placeholder")));
             if(packedPage.alignment)p.body.append(node("p","print-alignment","Alignment back — intentionally blank to keep the following duplex sheets paired correctly."));
-            const label="Page "+(i+1)+" of "+packed.length+(paired?" · "+packedPage.face+" · sheet "+packedPage.sheet:"");
-            p.footer.append(i===0?node("span","scale-check","50 mm - check at 100% scale"):node("span","","Planner"),node("span","",label));pages.push(p);
+            const label=packed.length===1?"":"Page "+(i+1)+" of "+packed.length+(paired?" · "+packedPage.face+" · sheet "+packedPage.sheet:"");
+            p.footer.append(guides.checked&&i===0?node("span","scale-check","50 mm - check at 100% scale"):node("span","",""),node("span","",label));pages.push(p);
         });
         return {pages,cards:cards.length,paired,cutouts,height:preset.height,sets:snapshots.length*copyCount,sheets:packed.at(-1).sheet};
     }
@@ -233,7 +260,7 @@
             output.replaceChildren();measure.replaceChildren();$("#print-error").textContent=error.message;$("#print-error").hidden=false;$("#print-status").textContent="Print preview could not be prepared.";
         }
     }
-    [completed,guides,duplex,size,notes,copies,separate].filter(Boolean).forEach(input=>input.addEventListener("change",render));copies?.addEventListener("input",render);
+    [...checks,...values].map(([,input])=>input).filter(Boolean).forEach(input=>input.addEventListener("change",render));copies?.addEventListener("input",render);
     button.onclick=()=>{if(ready&&selectionMatches)window.print();};
     refresh.onclick=()=>{
         if(!selectionMatches||!snapshots.length)return;
