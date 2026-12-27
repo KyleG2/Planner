@@ -34,6 +34,18 @@ async Task Reject(Func<Task> run,string label){try{await run();throw new Excepti
 var clock=new FixedClock(new(2026,11,19,12,0,0,TimeSpan.Zero));
 var today=new DateOnly(2026,11,19);var version=Convert.ToBase64String(new byte[8]);
 var settings=new PlannerSettingsData(false,"scotland",31,new byte[8],null,null);
+var progression=new AssignmentSchedule {Repeat=true,WeekdayMask=31,Time="08:00",Progression=new(-15,2,"07:40"),
+    ClockSteps=[new(today,"06:00")]};
+progression.Validate(today,today.AddMonths(24));
+Check(progression.ClockSteps==null,"Clients cannot set computed clock boundaries");
+progression.ClockSteps=[new(today.AddDays(2),"07:45"),new(today.AddDays(4),"07:40")];
+var shiftedAppointment=new PlannerEntryData {Type="A",Time="08:00",EndTime="09:00",SameTimeEveryDay=true,
+    ScheduleOptions=JsonSerializer.Serialize(progression,JsonSerializerOptions.Web)};
+var shiftedRules=new EntryRules(new PlannerEntrySnapshot(settings,[],[],[]),clock.GetUtcNow());
+Check(shiftedRules.Times(shiftedAppointment,today.AddDays(2))==("07:45","08:45"),"Appointment duration follows gradual changes");
+Check(shiftedRules.Times(shiftedAppointment,today.AddDays(6))==("07:40","08:40"),"Stop at the time limit");
+progression.Progression=new(10,1,"07:40");
+await Reject(()=>{progression.Validate(today,today.AddMonths(24));return Task.CompletedTask;},"Reject an earlier limit for a later change");
 var entries=new EntryStore(new(settings,[],[],[
  new(){Id=1,Type="S",Title="Overdue task",CreatedDate=today.AddDays(-10),Date=today.AddDays(-1),IsScheduled=true,Version=version},
  new(){Id=2,Type="O",Title="Overdue list",CreatedDate=today.AddDays(-10),Date=today.AddDays(-2),IsScheduled=true,Version=version,Items=[new(Guid.NewGuid(),"One item",1,false)]},
@@ -69,16 +81,32 @@ view=await days.GetAsync(today,default);
 Check(view.Items.Single(i=>i.Type=="Permanent list") is {Id:4,Time:"13:15",CanCheck:false,Path:"permanent"},"Permanent list is a single timed link, not duplicated tasks");
 Check((await days.GetAsync(today.AddDays(1),default)).Items.Single(i=>i.Type=="Permanent list").Time is null,"Each link has an independent optional time");
 Check(entries.Data.Entries.Single(e=>e.Id==4).Items.Single().IsChecked,"Scheduling does not reset ongoing checks");
+entries.ReadCount=0;
 var listed=await entryService.SearchAsync(null,null,false,today,today,1,"scheduledTodos",default);
 Check(listed.Items.Any(i=>i.Id==4),"Day manager discovers permanent-list links");
 Check((await entryService.SearchAsync(null,null,false,null,null,1,"schedulable",default)).Items.Any(i=>i.Id==4),"Existing-list chooser includes permanent lists");
 Check((await entryService.CalendarAsync(today,today,default)).Items.Any(i=>i.Id==4&&i.Time=="13:15"),"Calendar uses the same dated link");
+Check(entries.ReadCount==3,"Search, picker and calendar each read one snapshot without fetching each list again");
+Check(view.Items.Any(i=>i.Id==7&&i.CanCheck&&!i.IsLocked),"Attendance is available on the day");
+var futureClock=new FixedClock(clock.GetUtcNow().AddDays(-1));
+var futureView=await new DayPlanService(plans,trees,schedule,entries,entryService,futureClock).GetAsync(today,default);
+Check(futureView.Items.Any(i=>i.Id==7&&i.IsLocked),"Future attendance remains locked");
 plans.History[today]=JsonSerializer.SerializeToElement(view with {CapturedAtUtc=clock.GetUtcNow().UtcDateTime},PlanStore.Json);
 clock.Now=clock.Now.AddDays(1);
 entries.Data.Entries.Single(e=>e.Id==1).Title="Changed later";
 routineProxy.Rows.Clear();
 var frozen=await days.GetAsync(today,default);
-Check(frozen.HistoryStatus=="Captured"&&frozen.Items.All(i=>i.IsLocked&&!i.CanCheck),"Past captured structure is read-only after source retirement");
+Check(frozen.Items.Any(i=>i.Id==7&&i.CanCheck&&!i.IsLocked),"Captured attendance remains correctable");
+var targetAppointment=frozen.Items.Single(i=>i.Id==7&&i.Kind=="E");
+await days.CheckAsync(new(today,targetAppointment.Key,true),default);
+Check(entries.LastAction is {Action:"Attend",Selected:true} && entries.LastAction.Date==today,"Correction checks attendance against its original date");
+await days.CheckAsync(new(today,targetAppointment.Key,false),default);
+Check(entries.LastAction is {Action:"Attend",Selected:false},"Attendance may be undone without deleting the appointment");
+foreach(var age in new[]{5,6}){
+    var cutoff=new DayPlanService(plans,trees,schedule,entries,entryService,new FixedClock(clock.GetUtcNow().AddDays(age-1)));
+    Check((await cutoff.GetAsync(today,default)).Items.Single(i=>i.Id==7&&i.Kind=="E").CanCheck==(age==5),"Attendance correction boundary");
+}
+Check(frozen.HistoryStatus=="Captured"&&frozen.Items.Where(i=>i.Type!="Appointment / event").All(i=>i.IsLocked&&!i.CanCheck),"Past captured structure is read-only after source retirement");
 Check(frozen.Items.Count(i=>i.Type=="Workout")==2&&frozen.Calendar!.Routines.Count==2,"Captured assignments survive source removal");
 plans.State=plans.State with {HistoricalProgress=[new("E",7,today,"root",true,clock.Now.UtcDateTime)]};
 entries.Data.Entries.Single(e=>e.Id==7).Title="Renamed after the captured date";
@@ -221,9 +249,14 @@ Console.WriteLine(checks+" plan-feature and account-boundary checks passed.");
 sealed class FixedClock(DateTimeOffset now):TimeProvider {public DateTimeOffset Now=now;public override DateTimeOffset GetUtcNow()=>Now;}
 sealed class EntryStore(PlannerEntrySnapshot data):IPlannerEntryRepository {
  public PlannerEntrySnapshot Data=data;
- public Task<PlannerEntrySnapshot> GetAsync(int? id,CancellationToken token=default)=>Task.FromResult(id is null?Data:Data with {Entries=Data.Entries.Where(e=>e.Id==id).ToArray()});
+ public int ReadCount;
+ public Task<PlannerEntrySnapshot> GetAsync(int? id,CancellationToken token=default){
+    ReadCount++;
+    return Task.FromResult(id is null?Data:Data with {Entries=Data.Entries.Where(e=>e.Id==id).ToArray()});
+ }
  public Task<int> SaveAsync(int? id,Guid creationToken,byte[]? version,byte[] calendarVersion,EntryDefinition definition,CancellationToken token=default)=>throw new NotSupportedException();
- public Task ActionAsync(int id,EntryActionData action,CancellationToken token=default)=>throw new NotSupportedException();
+ public EntryActionData? LastAction;
+ public Task ActionAsync(int id,EntryActionData action,CancellationToken token=default){LastAction=action;return Task.CompletedTask;}
 }
 sealed class ScheduleStore(ScheduleData data):IScheduleRepository {
  public Task<ScheduleData> GetAsync(DateOnly start,DateOnly end,CancellationToken cancellationToken=default)=>Task.FromResult(data);

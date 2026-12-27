@@ -49,28 +49,46 @@ window.PlannerActions=(()=>{
   };
   heading.replaceChildren(input);heading.after(message);input.focus();input.select();
  }
- function transfer(view,target,after){
-  const parent=ui().captureDialog(),e=view.entry,cache="planner.appointment.transfer."+e.id;
+ function transfer(view,target,after,holder=null){
+  const parent=holder ? null : ui().captureDialog(),e={...view.entry},cache="planner.appointment.transfer."+e.id;
   let recovered;try{recovered=JSON.parse(sessionStorage.getItem(cache));}catch{}
+  if(holder && recovered?.body) {
+   holder.textContent="Review the unconfirmed appointment change before editing this occurrence.";
+   return {read:()=>null,save:()=>ui().error("Review the unconfirmed appointment change first.")};
+  }
   const token=recovered?.body?.token||crypto.randomUUID(),source=recovered?.body?.sourceDate||view.occurrenceDate||e.date||view.context.today;
+  const override=(e.dates||[]).find(row=>row.date===source && row.overrideTime);
+  if(override) e.isAllDay=!override.time;
   const persist=async(body,afterSave)=>{sessionStorage.setItem(cache,JSON.stringify({title:e.title,body}));return ui().write("/Plans/Transfer",body,async()=>{sessionStorage.removeItem(cache);await afterSave();});};
-  const d=ui().showDialog("Move or copy appointment",'<p><strong>'+esc(e.title)+'</strong></p><label for="appointment-mode" class="form-label">What would you like to do?</label><select id="appointment-mode" class="form-select" required><option value="">Choose Move or Copy</option><option value="Copy">Copy to another day</option><option value="Move">Move this occurrence</option></select>'+
-   input("Original occurrence","appointment-source","date",source,"1900-01-01",view.context.maxDate)+input("Destination","appointment-destination","date",target||view.context.today,view.context.today,view.context.maxDate)+
-   (e.isAllDay?'<p class="mt-3">All-day appointment; no clock times.</p>':input("Start time","appointment-start","time",e.time)+input("End time (earlier means next day)","appointment-end","time",e.endTime))+
-   '<p class="small mt-3">Copy leaves the original and starts with no attendance recorded. Move affects only this occurrence. Past appearances can be copied; historical records are retained.</p>',
-   ui().cancel+ui().save,()=>persist({id:e.id,sourceDate:d.querySelector("#appointment-source").value,date:d.querySelector("#appointment-destination").value,mode:d.querySelector("#appointment-mode").value,
-    version:recovered?.body?.version||e.version,calendarVersion:recovered?.body?.calendarVersion||view.context.calendarVersion,token,time:d.querySelector("#appointment-start")?.value||null,endTime:d.querySelector("#appointment-end")?.value||null},async()=>{ui().close();await after();}),
-   {onCancel:()=>parent?parent.restore():ui().close()});
-  const times=()=>{if(e.isAllDay)return;const date=d.querySelector("#appointment-source").value,weekday=(new Date(date+"T12:00:00Z").getUTCDay()+6)%7,day=e.times.find(t=>t.weekday===weekday);
-   d.querySelector("#appointment-start").value=e.sameTimeEveryDay?e.time||"":day?.start||"";d.querySelector("#appointment-end").value=e.sameTimeEveryDay?e.endTime||"":day?.end||"";};
-  d.querySelector("#appointment-source").onchange=times;times();
-  if(recovered?.body){
+  const save=()=>persist({id:e.id,sourceDate:holder?source:d.querySelector("#appointment-source").value,
+    date:d.querySelector("#appointment-destination").value,mode:holder?"Move":d.querySelector("#appointment-mode").value,
+    version:recovered?.body?.version||e.version,calendarVersion:recovered?.body?.calendarVersion||view.context.calendarVersion,
+    token,time:d.querySelector("#appointment-start")?.value||null,endTime:d.querySelector("#appointment-end")?.value||null},
+    async()=>{ui().close();await after();});
+  const fields=input(holder?"Date":"Destination","appointment-destination","date",target||view.context.today,view.context.today,view.context.maxDate)+
+   (e.isAllDay?'<p class="mt-3">All-day appointment</p>':input("Start time","appointment-start","time",e.time)+input("End time (earlier means next day)","appointment-end","time",e.endTime));
+  const d=holder || ui().showDialog("Duplicate appointment",'<p><strong>'+esc(e.title)+'</strong></p><input type="hidden" id="appointment-mode" value="Copy">'+
+   input("Original occurrence","appointment-source","date",source,"1900-01-01",view.context.maxDate)+fields+
+   '<p class="small mt-3">Creates a separate appointment without attendance or reminders.</p>',
+   ui().cancel+ui().save,save,{onCancel:()=>parent?parent.restore():ui().close()});
+  if(holder) holder.innerHTML=fields;
+  const times=()=>{if(e.isAllDay)return;const date=holder?source:d.querySelector("#appointment-source").value,weekday=(new Date(date+"T12:00:00Z").getUTCDay()+6)%7,day=e.times.find(t=>t.weekday===weekday);
+   const exact=(e.dates||[]).find(row=>row.date===date && row.overrideTime);
+   d.querySelector("#appointment-start").value=exact?.time||(e.sameTimeEveryDay?e.time:day?.start)||"";
+   d.querySelector("#appointment-end").value=exact?.endTime||(e.sameTimeEveryDay?e.endTime:day?.end)||"";};
+  if(!holder) d.querySelector("#appointment-source").onchange=times;
+  times();
+  if(!holder && recovered?.body){
    d.querySelector("#appointment-mode").value=recovered.body.mode;d.querySelector("#appointment-destination").value=recovered.body.date;
    if(!e.isAllDay){d.querySelector("#appointment-start").value=recovered.body.time||"";d.querySelector("#appointment-end").value=recovered.body.endTime||"";}
   }
   if(!e.isAllDay){d.querySelector("#appointment-start").required=true;d.querySelector("#appointment-end").required=true;}
-  d.querySelector("#appointment-source").required=true;d.querySelector("#appointment-destination").required=true;
-  ui().guardDraft(d,()=>({mode:d.querySelector("#appointment-mode").value,date:d.querySelector("#appointment-destination").value,source:d.querySelector("#appointment-source").value,start:d.querySelector("#appointment-start")?.value,end:d.querySelector("#appointment-end")?.value}),()=>parent?parent.restore():ui().close());
+  d.querySelector("#appointment-destination").required=true;
+  const read=()=>({mode:d.querySelector("#appointment-mode")?.value,date:d.querySelector("#appointment-destination").value,
+   source:d.querySelector("#appointment-source")?.value,start:d.querySelector("#appointment-start")?.value,end:d.querySelector("#appointment-end")?.value});
+  if(holder) return {read,save};
+  d.querySelector("#appointment-source").required=true;
+  ui().guardDraft(d,read,()=>parent?parent.restore():ui().close());
  }
  document.addEventListener("DOMContentLoaded",()=>{
   if(typeof PlannerEntries==="undefined")return;

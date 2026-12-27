@@ -57,6 +57,20 @@ var routineTiming=new ScheduledRoutineData(1,"Overnight","Regular",DateTime.UtcN
 var placement=PlanTiming.ForOccurrence(rootTiming,routineTiming,null,today);
 Check(placement.Start==23*60&&placement.Children[0].Start==1440+8*60&&rootTiming.Children[0].Start==1440+7*60,"Occurrence clock changed the reusable tree or lost the overnight offset");
 
+var inheritedTree=new PlanNode{Children=[
+    new(){Type="Step",Key="free"},
+    new(){Type="Container",Key="r2",Children=[new(){Type="Step",Start=420},new(){Type="Step",Start=445}]},
+    new(){Type="Step",Start=510}]};
+var autoPlan=PlanTiming.Place(inheritedTree,null,null,today);
+Check(autoPlan.Start==420 && PlanTiming.Flatten(autoPlan)[0].Minutes==null,"Inherit first timed step without assigning untimed actions");
+var offsets=new AssignmentSchedule { ContainerShifts=[new("r2",10,today,false),new("r2",15,today,true)] };
+var shiftedPlan=PlanTiming.Place(inheritedTree,offsets,"23:30",today,true);
+Check(PlanTiming.Flatten(shiftedPlan).Select(l=>l.Minutes).SequenceEqual(new int?[]{null,1425,1450,1500}),"Container shift compounded incorrectly across midnight");
+Check(PlanTiming.Place(inheritedTree,offsets,null,today.AddDays(1)).Start==430 && inheritedTree.Start==null &&
+    inheritedTree.Children[1].Children[0].Start==420,"Series adjustment changed its source or single-date override leaked");
+Reject(()=>PlanTiming.Place(inheritedTree,new(){ContainerShifts=[new("r2",90,today,true)]},null,today,true),"Conflicting adjustment accepted");
+Check(PlanTiming.Place(inheritedTree,null,null,today).Start==420,"Reset did not restore original times");
+
 var edited=Clone(baseline);edited.Title="Pages read";
 var revised=HabitTimeline.Apply(book,[edited],month,today,today);
 Check(HabitTimeline.At(revised[0],today.AddDays(-1))!.Title=="Read","Historical title changed");
@@ -98,6 +112,24 @@ Check(HabitTimeline.CancelVersion(new(){Month=month,Definitions=pendingRetiremen
 var source=new HabitBook{Month=month,Definitions=[retired,..futureList]};
 var setup=HabitTimeline.Setup(source);
 Check(setup.Count==1&&setup[0].Title=="Pages read"&&setup[0].Versions.Count==0&&setup[0].EffectiveFrom is null,"Month-end copy retained history or retired habits");
+var late=new HabitDefinition { Id=Guid.NewGuid(),Title="Late entry",Kind="number",EffectiveFrom=today };
+Check(HabitTimeline.ForRecord(late,today.AddDays(-5),today)?.Title=="Late entry","New number accepts earliest correction");
+Check(HabitTimeline.ForRecord(late,today.AddDays(-6),today)==null,"Six days ago is frozen");
+Check(HabitTimeline.ForRecord(late,today.AddDays(1),today)==null,"Tomorrow is not editable");
+Check(HabitTimeline.ForRecord(unused,today,today)==null,"Future start is not moved");
+Check(HabitTimeline.ForRecord(kinds[1],today.AddDays(-1),today)==null,"Type replacements retain their boundary");
+var lateRevision=Clone(late);
+lateRevision.Versions=[new(today,"First meaning","number","all",[]),new(today.AddDays(1),"Next meaning","number","all",[])];
+HabitTimeline.ExtendTo(lateRevision,today.AddDays(-5));
+Check(HabitTimeline.At(lateRevision,today.AddDays(-5))?.Title=="First meaning" &&
+      HabitTimeline.At(lateRevision,today.AddDays(1))?.Title=="Next meaning","Backfill preserves meaning");
+var lateSuccess=new HabitDefinition{Id=Guid.NewGuid(),Title="Stretch",EffectiveFrom=month.AddDays(29)};
+var earlier=new HabitDefinition{Id=Guid.NewGuid(),Title="Rest",EffectiveFrom=month.AddDays(25),RetiredFrom=month.AddDays(29)};
+var noLogs=new HabitBook{Id=Guid.NewGuid(),Version="ver",Month=month,Definitions=[late,lateSuccess,earlier]};
+var reuse=new SaveHabitBook(Guid.NewGuid(),month.AddMonths(1),"December","Europe/London",null,[],null,noLogs.Id,noLogs.Version);
+Check(HabitService.CopySetup(reuse,[noLogs]).Select(h=>h.Title).SequenceEqual(["Late entry","Stretch"]),"Unlogged number and success definitions survive month reuse");
+Check(HabitTimeline.Earlier(noLogs).Single().Title=="Rest" && HabitService.CopySetup(reuse with { ImportEarlierHabitIds=[earlier.Id] },[noLogs]).Count==3,"Optional earlier definition copied without results");
+Check(HabitService.NavigationFrom([noLogs],new DateOnly(2026,12,2))==new DateOnly(2026,11,27),"Previous month remains available during correction window");
 var copied=HabitService.Snapshot(setup);
 Check(copied[0].Id!=setup[0].Id&&setup[0].Id==identity,"Copy did not create independent identity");
 var bogusHistory=Clone(edited);bogusHistory.Versions=[new(month,"Forged past","time","all",[])];

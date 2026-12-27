@@ -27,6 +27,11 @@ foreach($pair in @(@('web','Planner App/Planner App.csproj'),@('api','Planner.Ap
 $schema=Join-Path $release 'schema'; New-Item -ItemType Directory -Path $schema | Out-Null
 Copy-Item -LiteralPath (Join-Path $projectRoot 'PlannerDb/bin/Release/PlannerDb.dacpac') -Destination $schema
 $ops=Join-Path $release 'ops'; New-Item -ItemType Directory -Path $ops | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'maintenance.caddy') -Destination $ops
+& (Join-Path $PSScriptRoot '../PlannerDb/Scripts/BuildPlanManagementUpgrade.ps1') -OutputPath (Join-Path $ops 'plan-management.sql')
+if ((Get-FileHash -LiteralPath (Join-Path $ops 'plan-management.sql')).Hash -ne '70a386fe6c777731611b862fa8b7bbea9a1102ea7d32f597feb00e4b67e2a2f6') {
+    throw 'Review the updated plan migration before packaging.'
+}
 foreach($file in @('demo_server.py','prepare_login_portal.py','planner-demo-api.service','planner-demo-web.service','Caddyfile.example','Caddyfile.integrated.example','RUNBOOK.md','LOGIN-INTEGRATION.md')){
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('demo/'+$file)) -Destination $ops
 }

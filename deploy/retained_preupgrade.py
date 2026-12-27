@@ -21,6 +21,10 @@ LEGACY_RELEASE = Path('/opt/planner/releases/planner-day-plan-review-20261011')
 CURRENT_SCHEMA = 'c25f054f5571261bc6753a01e37e3398115170c30f3ee60dc60f399c3391d5c1'
 
 
+SCHEDULING_SCHEMA = 'e26ccf93b12f43d7e6261455460844c81ee3caddba37eb47ea0c9e602bd305c2'
+SCHEDULING_SOURCE = Path('/opt/planner/releases/planner-personal-static-assets-20261209-v1')
+
+
 def snapshot_sources(paths):
     """Detect modified, added, removed or linked archive inputs during creation."""
     snapshot = {}
@@ -67,7 +71,7 @@ def make_backup(*, release, current, etc, state, backups, remote, verify_release
     """
     release, current, etc, state, backups = map(Path, (release, current, etc, state, backups))
     source_release = Path(source_release) if source_release is not None else LEGACY_RELEASE
-    if source_schema not in (LEGACY_SCHEMA, CURRENT_SCHEMA):
+    if source_schema not in (LEGACY_SCHEMA, CURRENT_SCHEMA, SCHEDULING_SCHEMA):
         raise RuntimeError('The source schema has not been reviewed for retained backups.')
     if not current.is_symlink() or current.resolve() != source_release:
         raise RuntimeError('The personal release has changed; stop before upgrading.')
@@ -146,9 +150,11 @@ def production_backup(release, server, *, require_stopped=True):
     if source_release.parent != server.INSTALL / 'releases' or source_release.is_symlink():
         raise RuntimeError('The current release is outside the trusted release directory.')
     source_schema = server.verify_release(source_release).get('schema')
-    if require_stopped and (source_release != LEGACY_RELEASE or source_schema != LEGACY_SCHEMA):
+    if require_stopped and (source_release, source_schema, server.verify_release(release).get('schema')) not in (
+            (LEGACY_RELEASE, LEGACY_SCHEMA, CURRENT_SCHEMA),
+            (SCHEDULING_SOURCE, CURRENT_SCHEMA, SCHEDULING_SCHEMA)):
         raise RuntimeError('The source is not the reviewed pre-upgrade release.')
-    if source_schema not in (LEGACY_SCHEMA, CURRENT_SCHEMA):
+    if source_schema not in (LEGACY_SCHEMA, CURRENT_SCHEMA, SCHEDULING_SCHEMA):
         raise RuntimeError('The source schema has not been reviewed for retained backups.')
     environment = rehearsal.admin_environment()
     for key in list(environment):
@@ -164,7 +170,7 @@ def production_backup(release, server, *, require_stopped=True):
 
     def integrity(new_release, target):
         return run_integrity(['/usr/bin/dotnet', str(new_release / 'retained-integrity/Planner.RehearsalIntegrity.dll'),
-                              target, '--current-inventory' if source_schema == CURRENT_SCHEMA else '--inventory'], environment)
+                              target, '--current-inventory' if source_schema in (CURRENT_SCHEMA, SCHEDULING_SCHEMA) else '--inventory'], environment)
 
     def preflight(**arguments):
         # Reserve room for the uncompressed inputs plus normal service operation.

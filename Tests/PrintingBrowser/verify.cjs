@@ -96,7 +96,7 @@ async function run(){
  for(const size of ['small','standard','tall'])for(const notes of [0,3,6])for(const duplex of [false,true])for(const copies of [1,2]){
   await preview(`/lists?size=${size}&notes=${notes}&duplex=${duplex}&copies=${copies}`);
   const expected=lists.flatMap((view,index)=>Array.from({length:copies},(_,copy)=>model.todo(view,false).rows.map(r=>({...r,id:index+'-'+(copy+1)+'-'+r.id}))).flat());await accountRows(expected);
-  const geometry=await js(`[...document.querySelectorAll('.print-card')].map(card=>{const r=card.getBoundingClientRect(),p=card.closest('.print-page').getBoundingClientRect();return {set:card.dataset.setKey,number:Number(card.querySelector('.print-card-counter').textContent.match(/Card ([0-9]+)/)[1]),x:r.left-p.left,y:r.top-p.top,w:r.width,h:r.height,pw:p.width,page:[...document.querySelectorAll('.print-sheet')].indexOf(card.closest('.print-sheet'))};})`);
+  const geometry=await js(`[...document.querySelectorAll('.print-card')].map(card=>{const r=card.getBoundingClientRect(),p=card.closest('.print-page').getBoundingClientRect();return {set:card.dataset.setKey,number:Number(card.querySelector('.print-card-counter')?.textContent.match(/Card ([0-9]+)/)?.[1] || 1),x:r.left-p.left,y:r.top-p.top,w:r.width,h:r.height,pw:p.width,page:[...document.querySelectorAll('.print-sheet')].indexOf(card.closest('.print-sheet'))};})`);
   for(const card of geometry){assert.ok(Math.abs(card.w*25.4/96-90)<.1);assert.ok(Math.abs(card.h*25.4/96-model.presets[size].height)<.1);
    if(duplex&&card.number%2===1){const back=geometry.find(b=>b.set===card.set&&b.number===card.number+1);if(back){assert.equal(back.page,card.page+1);assert.ok(Math.abs(card.x+back.x+card.w-card.pw)<.2);assert.ok(Math.abs(card.y-back.y)<.2);}}
   }
@@ -104,6 +104,14 @@ async function run(){
   if(notes===6&&duplex&&copies===2)await pdf(size+'-batch');combinations++;
  }
  console.log('PASS '+combinations+' size/notes/duplex/copy combinations with complete text accounting and mirrored placement');
+ const tasks=[source("Walk",[],"S"),source("Sing",[],"T"),source("Read",[],"S")];
+ tasks.forEach((task,i)=>task.entry.id=10+i);
+ tasks[2].occurrenceDate="2026-11-25";
+ printData={kind:'todo',snapshot:[tasks[0],lists[1],...tasks.slice(1)]};
+ await preview('/lists?size=standard&notes=0&duplex=false&copies=2&completed=true');
+ const groups=await js('[...document.querySelectorAll(".print-card")].filter(c=>c.querySelector("h2")?.textContent==="Single to-dos").map(c=>[...c.querySelectorAll(".print-row-text")].map(r=>r.textContent))');
+ assert.deepEqual(groups,[["Walk","Sing","Read"],["Walk","Sing","Read"]]);
+ await pdf('grouped-single-todos');
  const huge=source('Long Unicode list '+('title '.repeat(8)),Array.from({length:200},(_,i)=>item(i)));huge.items[0].text='LONG\n'+('x 👨‍👩‍👦 星\n'.repeat(160));huge.items[1].text='</script><img src=x onerror="window.pwned=true"> $&';
  printData={kind:'todo',snapshot:huge};await preview('/todo?completed=true');await accountRows(model.todo(huge,true).rows.map(r=>({...r,id:'0-1-'+r.id})));assert.equal(await js('window.pwned||false'),false);await pdf('200-items');
  await change('#print-copies','11');assert.equal(await js('document.querySelector("#print-button").disabled'),true);await change('#print-copies','1');
@@ -118,6 +126,25 @@ async function run(){
  assert.equal(await js('document.querySelector("#print-pages .print-sheet").getBoundingClientRect().width < innerWidth'),true);
  await pdf('phone-week');
  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+ printData={kind:'day',snapshot:week[3]};
+ for(let mask=1;mask<8;mask++){
+  const timed=!!(mask&1),whenever=!!(mask&2),completed=!!(mask&4);
+  await preview('/day?hidePaths=true&timed='+timed+'&whenever='+whenever+'&completed='+completed);
+  const visible=model.day(week[3],true).sections.filter((s,i)=>mask&(1<<i));
+  await accountRows(visible.flatMap(s=>s.rows.map(r=>({...r,id:'0-'+r.id,text:r.original.title}))));
+  assert.equal(await js('document.querySelector("#print-pages").innerText.includes("Routine / source")'),false);
+  assert.equal(await js('[...document.querySelectorAll(".print-day-columns")].every(c=>getComputedStyle(c).gridTemplateColumns.split(" ").length===2)'),true);
+  if(visible.length===1)assert.equal(await js('[...document.querySelector(".print-day-columns").children].every(c=>c.childElementCount>0)'),true);
+  if(mask===1){
+   assert.equal(await js('document.querySelector(".print-row-meta").textContent'),'09:00');
+   await pdf('timed-only');
+   await js('document.querySelector("#print-timed").click()');
+   await until('!document.querySelector("#print-error").hidden&&document.querySelector("#print-button").disabled');
+   await js('document.querySelector("#print-whenever").click()');
+   await until('document.body.classList.contains("print-ready")');
+  }
+ }
+ console.log('PASS seven Day Plan section combinations, compact columns and empty selection recovery');
  printData={kind:'day',snapshot:week[1]};
  observeTour=true;
  await preview('/day?completed=false');

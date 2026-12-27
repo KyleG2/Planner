@@ -608,6 +608,8 @@
             if (error.name !== "AbortError" && sequence === pickerSequence) $("#picker-status").textContent = error.message || "Routines could not be loaded.";
         }
     }
+    const stopPickerSearch=PlannerUi.liveSearch($("#picker-name"),()=>loadPicker(1),()=>{pickerSequence++;pickerAbort?.abort();});
+    $("#picker-type").addEventListener("change",()=>{stopPickerSearch();loadPicker(1);});
     $("#picker-form").addEventListener("submit", event => { event.preventDefault(); void loadPicker(1); });
 
     // Regular routines route moves through Times & order so overlaps can request confirmation; gym

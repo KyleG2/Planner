@@ -125,18 +125,7 @@
     font-size:1.2rem;
 }
 /* To-do search-card stripes: O=one-off list, R=reusable list, P=permanent list; the base stripe is for single tasks. */
-.todo-card {
-    border-left:4px solid #729783;
-}
-.todo-card-O {
-    border-left-color:#718daf;
-}
-.todo-card-R {
-    border-left-color:#927fad;
-}
-.todo-card-P {
-    border-left-color:#b89860;
-}
+.todo-card { border-left-width:4px; }
 /* Activity labels and muted/struck-through inactive occurrences. */
 .entry-status {
     display:inline-block;
@@ -146,7 +135,7 @@
     color:#6d786f;
 }
 .entry-inactive {
-    background:#f0f2f0!important;
+    background:var(--item-paper,#f0f2f0);
     color:#798079!important;
 }
 .entry-inactive h2, .entry-inactive h3, .entry-inactive .entry-title {
@@ -210,26 +199,18 @@
 .entry-manager-row:hover .entry-manager-remove,.entry-manager-row:focus-within .entry-manager-remove {
     opacity:1;
 }
-/* Compact month-cell entry labels; A appointments and T recurring tasks have distinct colours. */
+/* Compact month-cell entry labels use the shared plan palette. */
 .calendar-entry-chip {
     display:block;
     font-size:.73rem;
     padding:.18rem .4rem;
     border-radius:.2rem;
-    background:#e9e3f2;
-    color:#53445f;
+    border-left:3px solid var(--item-accent);
+    color:var(--item-accent);
     overflow:hidden;
     text-overflow:ellipsis;
     white-space:nowrap;
     margin-top:.2rem;
-}
-.calendar-entry-chip.type-A {
-    background:#e0edf6;
-    color:#375f7a;
-}
-.calendar-entry-chip.type-T {
-    background:#f5eddc;
-    color:#70592c;
 }
 /* Full day-detail cards, their metadata and the button/link used to open an entry. */
 .day-entry-section {
@@ -243,16 +224,10 @@
 /* Later colour refinements apply tinted day-card surfaces and matching month-chip stripes. */
 .day-entry-card {
     border:1px solid var(--planner-border);
-    border-left:4px solid #9381ad;
+    border-left:4px solid var(--item-accent);
     border-radius:.6rem;
     padding:1.2rem;
     background:white;
-}
-.day-entry-card.type-A {
-    border-left-color:#759dbb;
-}
-.day-entry-card.type-T {
-    border-left-color:#baa66d;
 }
 .day-entry-card a,.day-entry-card .entry-open {
     color:var(--planner-ink);
@@ -328,17 +303,9 @@
     display:block;
     margin-bottom:.35rem;
 }
-.day-entry-card:hover, .day-entry-card:focus-within {
-    border-color:#796098;
-    box-shadow:0 0 0 1px #796098;
-}
-.day-entry-card.type-A:hover, .day-entry-card.type-A:focus-within {
-    border-color:#467da5;
-    box-shadow:0 0 0 1px #467da5;
-}
-.day-entry-card.type-T:hover, .day-entry-card.type-T:focus-within {
-    border-color:#9b7c31;
-    box-shadow:0 0 0 1px #9b7c31;
+.day-entry-card:is(:hover,:focus-within) {
+    border-color:var(--item-accent);
+    box-shadow:0 0 0 1px var(--item-accent);
 }
 /* Stretch the primary entry link over the card; the completion control below sits above this overlay. */
 .entry-card-target::after {
@@ -355,113 +322,51 @@
     position:relative;
     z-index:1;
 }
-/* Later colour refinements apply tinted day-card surfaces and matching month-chip stripes. */
-.day-entry-card {
-    background:#f8f4fc;
-}
-.day-entry-card.type-A {
-    background:#f1f7fc;
-}
-.day-entry-card.type-T {
-    background:#fcf8ed;
-}
-/* Compact month-cell entry labels; A appointments and T recurring tasks have distinct colours. */
-.calendar-entry-chip {
-    border-left:3px solid #9381ad;
-}
-.calendar-entry-chip.type-A {
-    border-left-color:#759dbb;
-}
-.calendar-entry-chip.type-T {
-    border-left-color:#baa66d;
-}
-
 /* Managers keep their header, pager and closing actions outside the scrollable results.
    The visual-viewport variables also keep the footer reachable above an on-screen keyboard. */
+.entry-dialog.is-manager, #schedule-modal:has(.managed-routines) .modal-dialog {
+    width:min(48rem,calc(100vw - 2rem)); max-width:48rem; margin:auto;
+}
 .entry-dialog.is-manager {
-    top:calc(var(--planner-viewport-top,0px) + 1rem);
-    bottom:auto;
-    margin:0 auto;
-    height:min(46rem,calc(var(--planner-viewport-height,100dvh) - 2rem));
-    max-height:calc(var(--planner-viewport-height,100dvh) - 2rem);
-    overflow:hidden;
-}
-.entry-dialog.is-manager > form {
-    display:flex;
-    flex-direction:column;
-    height:100%;
-    min-height:0;
-}
-.entry-dialog.is-manager > form > :not(.entry-manager-list) {
-    flex-shrink:0;
+    height:fit-content; max-height:calc(var(--planner-viewport-height,100dvh) - 2rem);
+    padding:1rem; overflow:auto;
 }
 .entry-dialog.is-manager #entry-dialog-title {
-    min-height:2.4em;
-    margin-bottom:.5rem;
+    display:flex; justify-content:space-between; align-items:center; gap:1rem;
+    margin:0 0 1rem; font-size:1.25rem; border-bottom:1px solid var(--planner-border); padding-bottom:1rem;
 }
-.entry-manager-mode {
-    width:14rem;
-    max-width:100%;
-    white-space:nowrap;
+.entry-dialog.is-manager .dialog-actions { border-top:1px solid var(--planner-border); margin-top:1rem; padding-top:1rem; }
+.entry-dialog.is-manager .dialog-error:empty, .entry-manager-pages[hidden] { display:none; }
+.manager-scope { margin-bottom:.75rem; color:var(--planner-muted); }
+.entry-manager-actions,.manage-item-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.entry-manager-actions { margin-bottom:1rem; }
+.entry-manager-actions .btn { width:fit-content; max-width:100%; white-space:normal; }
+.entry-manager-list, #schedule-modal .managed-routines {
+    display:block; height:auto; max-height:min(48dvh,28rem); overflow:auto; margin-top:.75rem;
 }
-.entry-manager-help {
-    height:4.5em;
-    overflow:auto;
+.entry-manager-pages .pagination { justify-content:center; flex-wrap:wrap; margin:.75rem 0 0; }
+.entry-manager-row, #schedule-modal .managed-routine {
+    display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; padding:.8rem .25rem;
+    border:0; border-radius:0; background:transparent;
 }
-.entry-dialog.is-manager .entry-manager-list {
-    flex:1 1 auto;
-    min-height:0;
-    height:auto;
-    max-height:none;
-    overflow:auto;
-    overscroll-behavior:contain;
+.entry-manager-row:not([hidden]) ~ .entry-manager-row,
+#schedule-modal .managed-routine:not([hidden]) ~ .managed-routine {
+    border-top:1px solid var(--planner-border);
 }
-.entry-dialog .entry-manager-pages {
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    min-height:4rem;
-    margin-top:0;
+.entry-manager-row > div:first-child { flex:1 1 12rem; min-width:0; overflow-wrap:anywhere; }
+.entry-manager-row .manage-item-actions { flex:0 1 auto; margin-left:auto; }
+.entry-manager-row :is(.entry-manager-remove,.remove-scheduled) {
+    display:inline-grid; place-items:center; width:2.25rem; height:2.25rem; border:1px solid currentColor;
+    border-radius:.6rem; color:var(--bs-danger); background:transparent; opacity:1; visibility:visible; font-size:1.2rem;
 }
-.entry-manager-pages[hidden] {
-    display:flex!important;
-    visibility:hidden;
+.entry-manager-row :is(.entry-manager-remove,.remove-scheduled):is(:hover,:focus-visible) {
+    color:white; background:var(--bs-danger); outline:2px solid var(--bs-danger); outline-offset:2px;
 }
-.entry-manager-pages .pagination {
-    margin:.5rem 0;
-}
-.entry-dialog.is-manager .dialog-actions {
-    padding-top:.5rem;
-}
-.entry-dialog.is-manager .dialog-error:empty {
-    margin:0;
-}
-.entry-dialog.is-manager.viewport-compact {
-    padding:.65rem;
-}
-.entry-dialog.is-manager.viewport-compact #entry-dialog-title {
-    font-size:1.05rem;
-    min-height:1.2em;
-}
-.entry-dialog.is-manager.viewport-compact .entry-manager-help {
-    display:none;
-}
-.entry-dialog.is-manager.viewport-compact .entry-manager-actions {
-    flex-wrap:nowrap!important;
-}
-.entry-dialog.is-manager.viewport-compact .entry-manager-actions > * {
-    flex:1;
-    min-width:0;
-    width:auto;
-    font-size:.8rem;
-    padding:.35rem;
-}
-.entry-dialog.is-manager.viewport-compact label {
-    margin-top:.5rem!important;
-    margin-bottom:.2rem;
-}
-.entry-dialog.is-manager.viewport-compact .page-link {
-    padding:.25rem .5rem;
+.appointment-details > :not(:has([data-field="title"],[data-field="location"])),
+.appointment-schedule > :has([data-field="location"]) { display:none; }
+@media(max-width:36rem) {
+    .entry-manager-row .manage-item-actions { margin-left:0; }
+    .entry-manager-row .manage-item-actions > * { min-height:2.75rem; }
 }
 .is-editing [data-todo-title] {
     cursor:text;
@@ -507,4 +412,70 @@
     .assignment-date-table tbody th { grid-column:1; }
     .assignment-date-table td:nth-child(2) { grid-column:1; width:min(100%,10.5rem); }
     .assignment-date-table td:last-child { grid-column:2; grid-row:1/3; width:auto; align-self:center; }
+}
+
+/* Push preferences share the schedule dialog without submitting its form. */
+.plan-reminder { min-width:0; width:100%; overflow-wrap:anywhere; }
+.plan-reminder > legend { float:none; width:auto; max-width:100%; }
+.plan-reminder .reminder-line.reminder-scope { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+.plan-reminder .reminder-scope :is(input,select) { width:100%; min-width:0; max-width:100%; }
+.plan-reminder .reminder-line.reminder-scope:not(:has(label:not([hidden]))) { display:none; }
+.plan-reminder summary { cursor:pointer; }
+.plan-reminder .reminder-line { display:flex; align-items:end; gap:.5rem; flex-wrap:wrap; }
+.plan-reminder .reminder-line > *, .plan-reminder label { min-width:0; max-width:100%; }
+.plan-reminder .reminder-line > .form-control { width: 10rem; }
+.plan-reminder .reminder-line > .form-select { width:auto; }
+.plan-reminder details { padding:.4rem 0 .25rem .65rem; border-left:2px solid var(--bs-border-color); }
+.plan-reminder summary { font-weight:600; }
+.plan-reminder .reminder-row { padding:.65rem 0; border-top:1px solid var(--bs-border-color); }
+.plan-reminder .reminder-row .reminder-line { margin-top:.4rem; }
+.plan-reminder input[type=checkbox] { accent-color:var(--planner-green); width:1rem; height:1rem; vertical-align:middle; }
+.plan-reminder [data-results] { padding:.75rem; background:var(--planner-surface); border-radius:.75rem; }
+.plan-reminder [data-results] .reminder-row:first-child { border-top:0; }
+
+.appointment-scope { display:flex; align-items:end; gap:.5rem; margin-bottom:1rem; }
+.appointment-scope label { flex:1; min-width:0; margin:0; }
+.appointment-scope .btn { flex:none; }
+#managed-entry-form, [data-appointment-one] { min-width:0; }
+
+/* Scheduling uses one dialog. Subpages keep their controls and draft values mounted. */
+.assignment-editor [hidden],.entry-dialog:has(.assignment-editor) .dialog-actions[hidden],
+.entry-dialog:has(.assignment-editor [data-page=main][hidden]) #managed-entry-form {display:none!important}
+.assignment-editor :is(label,section,input,select,.entry-fields) {min-width:0;max-width:100%}
+.assignment-editor [data-schedule=scope] {width:auto}
+.assignment-editor .date-tools,.schedule-return,.schedule-combine {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-block:.75rem}
+.assignment-editor .date-tools {justify-content:space-between}
+.schedule-return {justify-content:flex-end;position:sticky;bottom:0;background:var(--planner-surface,#fffdf6);padding-block:.6rem;z-index:2}
+.schedule-return button:last-child,.schedule-combine button[aria-pressed=true],.schedule-month button[aria-pressed=true] {background:#216b55;color:white}
+.schedule-scroll,.assignment-dates details>div {max-height:min(18rem,32dvh);overflow:auto;overscroll-behavior:contain}
+.schedule-scroll table,.schedule-scroll tbody {display:block}
+.schedule-scroll tr {display:grid;grid-template-columns:minmax(9rem,1fr) minmax(0,1fr) auto;gap:.5rem;align-items:center;padding:.35rem 0}
+.schedule-scroll .assignment-date-table tr td {grid-column:auto;grid-row:auto;border:0;padding:0;width:auto;min-width:0}
+.schedule-scroll td:nth-child(2) {display:flex;flex-wrap:wrap;gap:.25rem}
+.schedule-scroll input[type=time] {flex:1 1 7.5rem}
+.schedule-scroll td[hidden]+td {grid-column:3!important}
+.schedule-links {border:1px solid var(--planner-border);border-radius:1rem;overflow:hidden;margin:1rem 0}
+.schedule-link {border:none;display:grid;grid-template-columns:auto 1fr auto;text-align:left;align-items:center;gap:1rem;padding:.7rem 1rem;background:transparent;color:inherit;font-weight:600;width:100%}
+.schedule-link+.schedule-link {border-top:1px solid var(--planner-border)}
+.schedule-link small {text-align:right;color:var(--planner-muted);font-weight:400}
+.schedule-link span {font-size:1.35rem}
+.schedule-link:hover,.schedule-link:focus-visible,.schedule-month button:hover:not(:disabled):not([aria-pressed=true]) {background:#e5efdf;outline-offset:-3px}
+.schedule-month,.assignment-editor .weekday-picker {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;text-align:center;margin-block:1rem}
+.schedule-month button,.schedule-combine button,.assignment-editor .weekday-choice {background:transparent;color:inherit;border:1px solid var(--planner-border);border-radius:.7rem;min-height:2.75rem}
+.schedule-month button {padding:0;min-width:0;position:relative}
+.schedule-month button:disabled {opacity:.35}
+.schedule-month button:is(.workday,.holiday)::after {content:"";position:absolute;bottom:.25rem;left:48%;border-radius:50%;width:.36rem;height:.36rem;background:#85b8a6}
+.schedule-month button.holiday::after {background:#e7b252}
+.schedule-combine button {padding:.4rem .9rem}
+.schedule-combine button:disabled {opacity:.55}
+.assignment-editor .weekday-choice {border-radius:50%;width:min(100%,3rem);min-width:0;min-height:0;aspect-ratio:1;padding:0;justify-self:center}
+.assignment-editor .weekday-choice[aria-pressed=true] {background:#216b55;color:white}
+.assignment-editor [data-schedule=week],.assignment-editor .entry-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.7rem;margin-top:1rem}
+.assignment-editor [data-schedule=error]:empty {display:none}
+@media(max-width:32rem){
+    .schedule-scroll tr {grid-template-columns:minmax(0,1fr) auto;gap:.3rem}
+    .schedule-scroll .assignment-date-table tr td:nth-child(2){grid-column:1}
+    .schedule-scroll .assignment-date-table tr td:last-child{grid-column:2!important;grid-row:1/3}
+    .schedule-link {padding:.55rem;gap:.45rem}
+    .assignment-editor .date-tools button {font-size:.83rem;padding:.4rem}
 }

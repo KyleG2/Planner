@@ -52,6 +52,10 @@ public sealed class PlansController(PlannerJsonClient client, ILogger<PlansContr
     [HttpPost]public Task<IActionResult> Retire([FromBody]JsonElement body,CancellationToken token)=>Run("api/plans/retire",body,token);
     /// <summary>Moves or copies one appointment occurrence.</summary>
     [HttpPost]public Task<IActionResult> Transfer([FromBody]JsonElement body,CancellationToken token)=>Run("api/plans/transfer",body,token);
+    [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public Task<IActionResult> Reminders(CancellationToken token)=>Run("api/reminders",null,token);
+    [HttpPost,ValidateAntiForgeryToken]
+    public Task<IActionResult> UpdateReminder([FromBody]JsonElement body,CancellationToken token)=>Run("api/reminders",body,token);
     private async Task<IActionResult> Run(string path, JsonElement? body, CancellationToken token)
     {
         if (!ModelState.IsValid) return BadRequest(new { detail = "Check the date and item times." });

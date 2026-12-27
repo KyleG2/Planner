@@ -49,6 +49,12 @@ builder.Services.AddScoped<IRoutineService, RoutineService>();
 // Use a shared injectable clock so business rules can be exercised with fixed time in the console
 // harnesses.
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Planner.Api.Infrastructure.ReminderStore>();
+builder.Services.AddScoped<Planner.Api.Infrastructure.ReminderProjection>();
+builder.Services.AddHttpClient<Planner.Api.Infrastructure.ReminderSender>(http => http.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect=false })
+    .RemoveAllLoggers();
+builder.Services.AddHostedService<Planner.Api.Infrastructure.ReminderWorker>();
 builder.Services.AddScoped<IScheduleRepository, ScheduleRepository>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<IWorkoutRepository, WorkoutRepository>();

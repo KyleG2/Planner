@@ -31,7 +31,7 @@ var app=builder.Build();
 app.Use(async(c,next)=>{if(demoFixture){c.User=DemoTicket.Create(demoSession);c.Items[DemoTicket.ContextKey]=demoSession;}else c.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,"changes-test-user")],"Fixture"));await next();});
 app.UseRouting();app.UseAuthorization();app.UseEndpoints(r=>r.MapControllerRoute("default","{controller=Home}/{action=Index}/{id?}"));
 var pipeline=((IApplicationBuilder)app).Build();
-foreach(var (route,name) in new[]{("/Schedule","calendar"),("/Todos/Create","todos"),("/Routines/Create","routine-create"),("/Routines/Details/3","empty-routine"),("/Drafts/Edit?kind=R&sourceId=1","draft"),("/Drafts/Edit?kind=E&type=S","single-draft"),("/Workouts/Log/1","workout"),("/Plans/Day","day-plan"),("/Settings","settings"),("/Todos/Details/1?returnUrl=%2FTodos%2FSearch%3Fname%3DPhone","todo-detail"),("/Todos/Details/2","completed-list"),("/Todos/Details/3","empty-list"),("/Habits/Log?year=2026&month=11","habits"),
+foreach(var (route,name) in new[]{("/Routines/Search","library"),("/Routines/Search?page=2","library-more"),("/Todos/Search","todo-library"),("/Schedule","calendar"),("/Schedule/Day?date=2026-11-24","edit-day"),("/Todos/Create","todos"),("/Routines/Create","routine-create"),("/Routines/Details/3","empty-routine"),("/Drafts/Edit?kind=R&sourceId=1","draft"),("/Drafts/Edit?kind=E&type=S","single-draft"),("/Workouts/Log/1","workout"),("/Workouts/Previous?kind=strength","history"),("/Plans/Day","day-plan"),("/Settings","settings"),("/Todos/Details/1?returnUrl=%2FTodos%2FSearch%3Fname%3DPhone","todo-detail"),("/Todos/Details/2","completed-list"),("/Todos/Details/3","empty-list"),("/Habits/Log?year=2026&month=11","habits"),
     ("/Schedule","demo-calendar"),("/Schedule/Day?date=2026-11-24","demo-schedule-day"),("/Plans/Day","demo-day-plan"),("/Routines/Search","demo-routine-search"),("/Routines/Details/3","demo-routine-detail"),("/Todos/Search","demo-todo-search"),("/Todos/Details/1","demo-todo-detail"),("/Habits/Log","demo-habits"),("/Workouts/Log/1","demo-workout"),("/Settings","demo-settings")}){
     demoFixture=name.StartsWith("demo-",StringComparison.Ordinal);
     await using var scope=app.Services.CreateAsyncScope();using var body=new MemoryStream();
@@ -56,7 +56,12 @@ sealed class FixtureResponses:HttpMessageHandler{
         if(request.Method!=HttpMethod.Get)throw new Exception("Fixture renderer attempted a mutation");
         object result=request.RequestUri!.AbsolutePath switch{
             "/api/schedule"=>new {month="2026-11-01",today="2026-11-24",maxDate="2028-11-30",settings=new {bankHolidaysAreDaysOff=false,bankHolidayRegion="scotland",workWeekMask=31,version="AAAAAAAAAAE="},days=CalendarDays(),managedRoutines=new[]{new{id=1,name="Morning",typeCode="Regular",weekdayMask=1,weekdayMode="A",dayKind="W"}}},
-            "/api/routines"=>new {items=Array.Empty<object>(),pageNumber=1,pageSize=10,totalCount=0,totalPages=0},
+            "/api/routines"=>new {
+                items=Enumerable.Range(request.RequestUri.Query.Contains("page=2")?13:1,12)
+                    .Select(id=>new{id,name="Routine "+id,typeCode="Regular",createdOnUtc="2026-11-24T20:00:00Z"}),
+                pageNumber=request.RequestUri.Query.Contains("page=2")?2:1,pageSize=12,totalCount=24,totalPages=2},
+            "/api/entries"=>new {items=Enumerable.Range(1,12).Select(id=>new{id,title="List "+id,type="R",isActive=true}),
+                context=new {today="2026-11-24",maxDate="2028-11-30"},pageNumber=1,totalCount=13,totalPages=2},
             "/api/entries/2"=>new {entry=new {id=2,title="Shopping checklist",type="R",version="AAAAAAAAAAE=",isScheduled=false,isRecurring=true},
                 context=new {today="2026-11-24",maxDate="2028-11-30",calendarVersion="AAAAAAAAAAE="},isActive=false,isLocked=true,isTemplate=false,
                 items=new[]{new{id=Guid.Parse("f5c9ddb1-1234-4eab-a983-d14f7a79b1e5"),text="Milk",position=1,isChecked=true}}},

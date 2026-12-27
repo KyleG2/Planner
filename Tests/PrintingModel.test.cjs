@@ -29,7 +29,8 @@ test('occurrence cards use displayed items, template state and single-task compl
  assert.match(model.todo({...v,isArchived:true},false).warning,/checkmarks are unavailable/);
  const single={entry:{type:'S',title:'Only once'},isActive:false,items:[]};
  assert.equal(model.todo(single,false).rows[0].checked,false);
- assert.equal(model.todo(single,false).title,'To-do');
+ assert.equal(model.todo(single,false).title,'');
+ assert.equal(model.todo(single,false).rows[0].text,'Only once');
  assert.equal(model.todo({...single,entry:{...single.entry,completedAtUtc:'2026-11-24T10:00:00Z'}},false).rows.length,0);
 });
 test('single-sided and mirrored duplex sheets account for every side exactly once',()=>{
@@ -69,4 +70,17 @@ test('all presets keep paired sides in the same selection/copy with exact slot m
   }
  }
  assert.throws(()=>model.sheets([],true,8),/supported card size/);
+});
+
+test('Single tasks share cards, retain dates and respect completed filtering',()=>{
+ const one={entry:{type:'S',title:'One',date:'2026-11-29'}};
+ const two={entry:{type:'T',title:'Two',completedThroughDate:'2026-11-30'},occurrenceDate:'2026-11-30'};
+ const list={entry:{type:'O',title:'List'},items:[{text:'List item'}]};
+ const [tasks,other]=model.todoSets([one,list,two],true);
+ assert.equal(tasks.title,'Single to-dos');
+ assert.deepEqual(tasks.rows.map(r=>[r.text,r.meta,r.checked]),[['One','29 November 2026',false],['Two','30 November 2026',true]]);
+ assert.equal(other.title,'List');
+ assert.equal(model.todoSets([one,two],false)[0].rows.length,1);
+ assert.equal(model.todoSets([one],true)[0].title,'');
+ assert.equal(model.todoSets([one,one],true)[0].context,'29 November 2026');
 });

@@ -76,7 +76,7 @@ public sealed record HabitState(PlannerEntrySnapshot Planner, List<HabitBook> Bo
 /// Versioned tracker or template definition update, optionally importing independent definitions from
 /// an earlier month or retained template. Source versions protect the selected preview.
 /// </summary>
-public sealed record SaveHabitBook(Guid Id, DateOnly? Month, string Title, string TimeZoneId, string? ExpectedVersion, List<HabitDefinition> Definitions, Guid? ImportTemplateId, Guid? ImportMonthId = null, string? ImportSourceVersion = null, DateOnly? EffectiveDate = null, Guid? CancelHabitId = null, DateOnly? CancelVersionFrom = null, Guid? DeleteUnusedHabitId = null);
+public sealed record SaveHabitBook(Guid Id, DateOnly? Month, string Title, string TimeZoneId, string? ExpectedVersion, List<HabitDefinition> Definitions, Guid? ImportTemplateId, Guid? ImportMonthId = null, string? ImportSourceVersion = null, DateOnly? EffectiveDate = null, Guid? CancelHabitId = null, DateOnly? CancelVersionFrom = null, Guid? DeleteUnusedHabitId = null, List<Guid>? ImportEarlierHabitIds = null);
 /// <summary>
 /// Explicit dated habit value with both record and book versions to reject stale changes.
 /// </summary>
@@ -86,4 +86,4 @@ public sealed record SaveHabitRecord(Guid HabitId, DateOnly Date, string? Value,
 /// layout.
 /// </summary>
 public sealed record HabitPage(HabitBook Book, DateOnly Today, DateOnly EditableFrom, bool CanEditLayout,
-    DateOnly? FirstLoggedDate = null, IReadOnlyList<Guid>? DeletableHabitIds = null);
+    DateOnly? FirstLoggedDate = null, IReadOnlyList<Guid>? DeletableHabitIds = null, DateOnly? NavigationFrom = null);

@@ -1,0 +1,8 @@
+@model string
+<label class="print-check-option"><input id="@(Model)-hidePaths" class="form-check-input" type="checkbox" checked="@(Context.Request.Query["hidePaths"] == "true")" /> Hide routine paths</label>
+<fieldset class="print-sections">
+    <legend>Sections to print</legend>
+    <label class="print-check-option"><input id="@(Model)-timed" class="form-check-input" type="checkbox" checked="@(Context.Request.Query["timed"] != "false")" /> Timed</label>
+    <label class="print-check-option"><input id="@(Model)-whenever" class="form-check-input" type="checkbox" checked="@(Context.Request.Query["whenever"] != "false")" /> Whenever</label>
+    <label class="print-check-option"><input id="@(Model)-completed" class="form-check-input" type="checkbox" checked="@(Context.Request.Query["completed"] != "false")" /> Completed</label>
+</fieldset>

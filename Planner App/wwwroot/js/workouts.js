@@ -71,6 +71,7 @@
                 PlannerUi.pages($("#previous-workout-pages"), page, result.totalPages, load);
             } catch (error) { if (generation === dialogGeneration && mine === sequence) { $("#previous-workout-results").textContent = ""; showError(error.message); } }
         }
+        PlannerUi.liveSearch($("#previous-workout-search"),()=>load(1),()=>sequence++);
         await load(1);
     }
     function routinePicker(selected) {
@@ -206,8 +207,7 @@
                 if (mine !== sequence) return;
                 query.set("page", result.pageNumber); history.replaceState(null, "", `/Workouts/Previous?${query}`); updateStartLink();
                 const count = `${result.totalCount} workout${result.totalCount === 1 ? "" : "s"}`;
-                const pageInfo = result.totalPages > 1 ? ` · Page ${result.pageNumber} of ${result.totalPages}` : "";
-                $("#history-status").textContent = `${context} · ${count}${pageInfo}${result.totalCount ? " · Newest first" : ""}`;
+                $("#history-status").textContent = `${context} · ${count}`;
                 if (all) {
                     renderAll(result);
                 } else {
@@ -246,7 +246,7 @@
             renderPages(result);
         }
         function renderAll(result) {
-            $("#history-results").innerHTML = result.items.length ? `<div class="session-history-scroll" tabindex="0" role="region" aria-label="Strength sessions"><table class="table table-hover session-history-table"><caption class="visually-hidden">All workout logs, newest first</caption><thead><tr><th>Date</th><th>Workout</th><th>Started from</th><th>Duration</th><th>Status</th></tr></thead><tbody>${result.items.map(w => `<tr><td>${localDate(w.localDate)}</td><td><a href="${escape(workoutUrl(w.id))}">${escape(w.title)}</a></td><td>${escape(w.linkedRoutineName || "—")}</td><td>${duration(w.startedAtUtc, w.finishedAtUtc, w.isLocked)}</td><td>${w.isLocked ? "Read only" : w.isFinalized ? "Finished" : "In progress"}</td></tr>`).join("")}</tbody></table></div>` : '<div class="schedule-empty">No workouts yet. Log your first workout to see it here.</div>';
+            $("#history-results").innerHTML = result.items.length ? `<div class="session-history-scroll" tabindex="0" role="region" aria-label="Strength sessions"><table class="table table-hover session-history-table"><caption class="visually-hidden">All workout logs, newest first</caption><thead><tr><th>Date</th><th>Workout</th><th>Started from</th><th>Duration</th><th>Status</th></tr></thead><tbody>${result.items.map(w => `<tr><td>${localDate(w.localDate)}</td><td><a href="${escape(workoutUrl(w.id))}">${escape(w.title)}</a></td><td data-label="Started from">${escape(w.linkedRoutineName || "—")}</td><td data-label="Duration">${duration(w.startedAtUtc, w.finishedAtUtc, w.isLocked)}</td><td data-label="Status">${w.isLocked ? "Read only" : w.isFinalized ? "Finished" : "In progress"}</td></tr>`).join("")}</tbody></table></div>` : '<div class="schedule-empty">No workouts yet. Log your first workout to see it here.</div>';
             renderPages(result);
         }
         function renderPages(result) { PlannerUi.pages($("#history-pages"), result.pageNumber, result.totalPages, load); }

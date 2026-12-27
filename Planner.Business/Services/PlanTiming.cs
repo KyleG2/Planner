@@ -41,50 +41,124 @@ public static class PlanTiming
     /// True when no conflict was encountered. A repaired tree can still return false because a
     /// conflict existed during this pass; inspect it again to check the repaired result.
     /// </returns>
-    public static bool Align(PlanNode node, bool repair)
+    public static bool Align(PlanNode node, bool repair) => Align(node, repair, out _);
+
+    /// <summary>Aligns the tree and describes the first conflict in terms of the items and times involved.</summary>
+    public static bool Align(PlanNode node, bool repair, out string? conflict, bool preserveUntimed=false)
     {
-        var valid = true;
+        conflict = null;
         if (node.Children.Count == 0) return true;
-        // A timed parent anchors its first child. Repairs shift the child subtree as a unit so
-        // nested spacing survives.
-        if (node.Start.HasValue && node.Children.Any(n => All(n).Any(c => c.Start.HasValue)))
+        // An untimed first child inherits its parent's time in a mixed timing tree.
+        // Explicit times can start later. Repair moves an early first subtree as a unit.
+        if (!preserveUntimed && node.Start.HasValue && node.Children.Any(n => All(n).Any(c => c.Start.HasValue)))
         {
             var first = node.Children[0];
-            if (!first.Start.HasValue) first.Start = node.Start;
-            if (first.Start != node.Start)
+            first.Start ??= node.Start;
+            if (first.Start is int firstStart && firstStart < node.Start.Value)
             {
-                valid = false;
-                if (repair) { var delta = node.Start.Value - (first.Start ?? node.Start.Value); Shift(first, delta); first.Start = node.Start; }
+                conflict = EarlierThan(first, node);
+                if (repair) Shift(first, node.Start.Value - firstStart);
             }
         }
-        var previous = node.Start.HasValue ? node.Start.Value - 1 : -1;
+        PlanNode? previous = node.Start.HasValue ? node : null;
         foreach (var child in node.Children)
         {
             // Resolve a child's own boundaries first. Its final extent determines
             // the next sibling's earliest start, including nested references.
-            if (!Align(child, repair)) valid = false;
-            var earliest = All(child).Where(n => n.Start.HasValue).Select(n => n.Start!.Value).DefaultIfEmpty(-1).Min();
-            if (earliest >= 0 && earliest <= previous)
+            Align(child, repair, out var childConflict,preserveUntimed);
+            conflict ??= childConflict;
+            PlanNode? earliest = null;
+            PlanNode? latest = null;
+            foreach (var item in All(child))
             {
-                valid = false; if (repair) Shift(child, previous + 1 - earliest);
+                if (item.Start is not int minute) continue;
+                if (earliest is null || minute < earliest.Start) earliest = item;
+                if (latest is null || minute >= latest.Start) latest = item;
             }
-            previous = Math.Max(previous, End(child));
+            if (earliest?.Start is int start && start >= 0 && previous?.Start is int previousStart && start < previousStart)
+            {
+                conflict ??= EarlierThan(earliest, previous);
+                if (repair) Shift(child, previousStart - start);
+            }
+            if (latest?.Start is int end && (previous is null || end >= previous.Start))
+                previous = latest;
         }
-        return valid;
+        return conflict is null;
     }
-    /// <summary>Applies an occurrence clock to a copy, preserving the reusable root and relative child times.</summary>
+
+    private static string EarlierThan(PlanNode item, PlanNode previous) =>
+        $"“{item.Title}” ({Clock(item.Start!.Value)}) is scheduled before “{previous.Title}” ({Clock(previous.Start!.Value)}), which appears earlier in the plan.";
+
+    private static string Clock(int minutes)
+    {
+        var time = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes((minutes % 1440 + 1440) % 1440)).ToString("HH:mm");
+        return minutes >= 1440 ? $"Day {minutes / 1440 + 1}, {time}" : time;
+    }
+    // Inferred anchors never become explicit times on the reusable definition.
+    public static int? Anchor(PlanNode node) => All(node).FirstOrDefault(n=>n.Start.HasValue)?.Start;
+
+    // Clock changes can carry a routine past midnight. Nested adjustments add
+    // together along each branch, but unrelated siblings do not extend one another.
+    public static int Lookback(PlanNode root,string? options)
+    {
+        var settings=options==null?null:System.Text.Json.JsonSerializer.Deserialize<AssignmentSchedule>(
+            options,new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        var maximum=settings?.ContainerShifts.GroupBy(x=>x.Key).ToDictionary(g=>g.Key,g=>Math.Max(0,g.Max(x=>x.Minutes)));
+        int Extra(PlanNode n) => (n.Type=="Container"&&!n.ReadOnly ? maximum?.GetValueOrDefault(n.Key)??0 : 0)
+            + n.Children.Select(Extra).DefaultIfEmpty().Max();
+        return Math.Min(30,1+Math.Max(0,End(root)+(maximum?.Count>0?Extra(root):0))/1440);
+    }
+
     public static PlanNode ForOccurrence(PlanNode root, Planner.DataAccess.Contracts.Schedule.ScheduledRoutineData routine,
         Planner.DataAccess.Contracts.Schedule.RoutineDateData? selected, DateOnly date)
     {
-        if (routine.ScheduleOptions is null && selected?.OverrideTime != true) return root;
         var settings = routine.ScheduleOptions is null ? null : System.Text.Json.JsonSerializer.Deserialize<AssignmentSchedule>(
             routine.ScheduleOptions,new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
         var time = selected?.OverrideTime == true ? selected.Time : settings?.SameTimeEveryDay == false
-            ? settings.Times.FirstOrDefault(t=>t.Weekday==((int)date.DayOfWeek+6)%7)?.Start : settings?.Time;
-        var copy = System.Text.Json.JsonSerializer.Deserialize<PlanNode>(System.Text.Json.JsonSerializer.Serialize(root))!;
-        int? start = time is null ? null : (root.Start ?? 0)/1440*1440+(int)EntryRules.ParseTime(time).ToTimeSpan().TotalMinutes;
-        if (root.Start.HasValue && start.HasValue) Shift(copy,start.Value-root.Start.Value);
-        copy.Start=start;
+            ? settings.Times.FirstOrDefault(t=>t.Weekday==((int)date.DayOfWeek+6)%7)?.Start : settings?.ClockOn(date);
+        return Place(root,settings,time,date);
+    }
+
+    public static void ValidateSchedule(PlanNode root,AssignmentSchedule schedule,DateOnly today)
+    {
+        var first=schedule.OnlyOccurrence??schedule.EffectiveFrom??today;
+        var days=schedule.ContainerShifts.Select(x=>x.From).Concat(schedule.Dates.Where(d=>d.IsIncluded).Select(d=>d.Date))
+            .Append(first).Where(d=>d>=first && (schedule.OnlyOccurrence==null || d==first)).Distinct();
+        var seen=new HashSet<string>();
+        foreach(var day in days) {
+            var exact=schedule.Dates.FirstOrDefault(x=>x.Date==day && x.OverrideTime);
+            var clocks=exact!=null ? new[]{exact.Time} : schedule.SameTimeEveryDay ? new[]{schedule.Time,schedule.Progression?.Limit??schedule.Time}.Distinct().ToArray() :
+                schedule.Times.Select(t=>t.Start).Append(null).Distinct().ToArray();
+            var active=string.Join(",",schedule.ContainerShifts.Where(x=>x.Single?x.From==day:x.From<=day)
+                .Select(x=>x.From.DayNumber*2+(x.Single?1:0)));
+            foreach(var time in clocks)
+                if(seen.Add(active+"|"+time)) Place(root,schedule,time,day,true);
+        }
+    }
+
+    public static PlanNode Place(PlanNode root,AssignmentSchedule? settings,string? time,DateOnly date,bool validate=false)
+    {
+        var anchor=Anchor(root);
+        var shifts=settings?.ContainerShifts.Where(x=>x.Single ? x.From==date : x.From<=date)
+            .GroupBy(x=>x.Key).ToDictionary(g=>g.Key,g=>g.OrderByDescending(x=>x.Single).ThenByDescending(x=>x.From).First().Minutes);
+        if(time is null && anchor==root.Start && !(shifts?.Count>0)) return root;
+        var copy=System.Text.Json.JsonSerializer.Deserialize<PlanNode>(System.Text.Json.JsonSerializer.Serialize(root))!;
+        if(time is not null) {
+            var start=(anchor??0)/1440*1440+(int)EntryRules.ParseTime(time).ToTimeSpan().TotalMinutes;
+            if(anchor.HasValue) Shift(copy,start-anchor.Value);
+            copy.Start=start;
+        }
+        if(shifts?.Count>0) {
+            foreach(var node in All(copy).Where(n=>!n.ReadOnly && n.Type=="Container"))
+                if(shifts.TryGetValue(node.Key,out var minutes)) Shift(node,minutes);
+            // An outdated adjustment must never make a changed definition unreadable.
+            if(!Align(copy,false,out var conflict,true) || All(copy).Any(n=>n.Start is <0 or >=44640)) {
+                if(validate) throw new ArgumentException(conflict ?? "Keep all adjusted items within days 1–31.");
+                return Place(root,null,time,date);
+            }
+        }
+        if(validate && End(copy)>=44640) throw new ArgumentException("Keep all adjusted items within days 1–31.");
+        copy.Start ??= Anchor(copy);
         return copy;
     }
 
@@ -110,7 +184,7 @@ public static class PlanTiming
             }
             // A timed group with otherwise untimed children is a quick sequence: the first leaf
             // takes the anchor and later leaves show an immediate-follow hint.
-            var quick = time.HasValue && node.Children.All(c => !c.Start.HasValue);
+            var quick = time.HasValue && node.Children.All(c => Anchor(c) is null);
             for (var i = 0; i < node.Children.Count; i++)
             {
                 var child = node.Children[i];

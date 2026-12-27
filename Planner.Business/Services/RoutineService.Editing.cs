@@ -86,7 +86,8 @@ public sealed partial class RoutineService
                 if (parent is not null && order.Length == parent.Children.Count && parent.Children.All(n => order.Contains(int.Parse(n.Key[1..]))))
                 {
                     parent.Children = order.Select(itemId => parent.Children.Single(n => int.Parse(n.Key[1..]) == itemId)).ToList();
-                    if (!PlanTiming.Align(tree.Root, false)) throw new ArgumentException("Use Times & order to move timed items. It will ask before shifting any conflicts.");
+                    if (!PlanTiming.Align(tree.Root, false, out var conflict))
+                        throw new ArgumentException($"{conflict} Use Times & order to adjust the move.");
                 }
             }
         }

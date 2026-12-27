@@ -22,12 +22,12 @@ BEGIN
         ,JSON_QUERY(COALESCE((SELECT links.EntryId,links.[Date],CONVERT(CHAR(5),links.[Time],108) [Time] FROM (
           SELECT p.EntryId,p.[Date],CASE WHEN p.OverrideTime=1 THEN p.[Time] WHEN JSON_VALUE(e.ScheduleOptions,'$.sameTimeEveryDay')='false' THEN
             (SELECT [start] FROM OPENJSON(e.ScheduleOptions,'$.times') WITH(weekday INT,[start] TIME(0)) WHERE weekday=DATEDIFF(DAY,'19000101',p.[Date])%7)
-            ELSE TRY_CONVERT(TIME(0),JSON_VALUE(e.ScheduleOptions,'$.time')) END [Time]
+            ELSE PlanningInternal.AssignmentClock(e.ScheduleOptions,p.[Date],TRY_CONVERT(TIME(0),JSON_VALUE(e.ScheduleOptions,'$.time'))) END [Time]
           FROM Planning.PermanentListDates p JOIN Planning.PlannerEntries e ON e.Id=p.EntryId AND e.[Type]='P'
           UNION ALL
           SELECT e.Id,d.[Date],CASE WHEN JSON_VALUE(e.ScheduleOptions,'$.sameTimeEveryDay')='false' THEN
             (SELECT [start] FROM OPENJSON(e.ScheduleOptions,'$.times') WITH(weekday INT,[start] TIME(0)) WHERE weekday=DATEDIFF(DAY,'19000101',d.[Date])%7)
-            ELSE TRY_CONVERT(TIME(0),JSON_VALUE(e.ScheduleOptions,'$.time')) END
+            ELSE PlanningInternal.AssignmentClock(e.ScheduleOptions,d.[Date],TRY_CONVERT(TIME(0),JSON_VALUE(e.ScheduleOptions,'$.time'))) END
           FROM Planning.PlannerEntries e CROSS APPLY (SELECT CONVERT(DATE,SYSDATETIMEOFFSET() AT TIME ZONE 'GMT Standard Time') today) clock
           CROSS APPLY GENERATE_SERIES(0,DATEDIFF(DAY,clock.today,EOMONTH(DATEADD(MONTH,24,clock.today)))) n
           CROSS APPLY (SELECT DATEADD(DAY,n.value,clock.today) [Date]) d

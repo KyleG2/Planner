@@ -17,6 +17,24 @@ public static class HabitTimeline
             Match = version.Match, Dependencies = version.Dependencies, EffectiveFrom = habit.EffectiveFrom, RetiredFrom = habit.RetiredFrom };
     }
 
+    // A correction can extend a newly added habit within its own book. Never move a
+    // type replacement into its predecessor's history or activate a planned habit early.
+    public static HabitDefinition? ForRecord(HabitDefinition habit, DateOnly date, DateOnly today)
+    {
+        if (date < today.AddDays(-5) || date > today) return null;
+        if (habit.EffectiveFrom is not DateOnly start || date >= start) return At(habit,date);
+        if (start > today || habit.ReplacesHabitId.HasValue || habit.RetiredFrom <= today) return null;
+        return At(habit,start);
+    }
+
+    public static void ExtendTo(HabitDefinition habit, DateOnly date)
+    {
+        if (habit.EffectiveFrom is not DateOnly start || date >= start) return;
+        habit.EffectiveFrom = date;
+        // Retain the earliest meaning, even if a later revision has a different title or conditions.
+        habit.Versions = habit.Versions.Select(v=>v.From == start ? v with { From=date } : v).ToList();
+    }
+
     /// <summary>Stages definitions from one date while preserving earlier meanings and removed rows' history.</summary>
     public static List<HabitDefinition> Apply(HabitBook? previous, List<HabitDefinition> proposed, DateOnly month, DateOnly from, DateOnly today)
     {
@@ -80,6 +98,18 @@ public static class HabitTimeline
     public static List<HabitDefinition> Setup(HabitBook book) => book.Definitions
         .Select(h => book.Month is DateOnly month ? At(h, month.AddMonths(1).AddDays(-1)) : h)
         .Where(h => h is not null).Select(h => { var copy = Copy(h!); copy.EffectiveFrom = null; copy.RetiredFrom = null; copy.Versions = []; copy.ReplacesHabitId=null;copy.ReplacementPreviousRetiredFrom=null;return copy; }).ToList();
+
+    // Older definitions still present in a book may be reused explicitly. The
+    // final active definition remains the default, regardless of how many logs exist.
+    public static List<HabitDefinition> Earlier(HabitBook book)
+    {
+        if (book.Month is not DateOnly month) return [];
+        var end=month.AddMonths(1);
+        return book.Definitions.Where(h=>h.RetiredFrom>month && h.RetiredFrom<end &&
+                !book.Definitions.Any(next=>next.ReplacesHabitId==h.Id))
+            .Select(h=>At(h,h.RetiredFrom!.Value.AddDays(-1)))
+            .OfType<HabitDefinition>().ToList();
+    }
 
     /// <summary>Cancels one future definition revision; already-effective meanings cannot be removed.</summary>
     public static List<HabitDefinition> CancelVersion(HabitBook previous, Guid habitId, DateOnly from, DateOnly today)

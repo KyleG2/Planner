@@ -26,20 +26,20 @@ grid/day views and condition dialogs from API data.
     <div id="habit-error" class="alert alert-danger" role="alert" hidden></div><div id="habit-status" class="small text-muted" role="status">Loading your tracker…</div>
     @if (!Model) {
         <div class="habit-layout-toolbar">
-            <div id="habit-view-controls" class="habit-view-controls" role="group" aria-label="Tracker layout" hidden><button class="btn btn-outline-secondary" type="button" data-habit-view="day">Day view</button><button class="btn btn-outline-secondary" type="button" data-habit-view="month">Month grid</button></div>
-            <div class="edit-mode-control"><span id="habit-mode" class="mode-badge">View mode</span><button id="habit-edit" class="icon-button edit-toggle" type="button" aria-label="Edit tracked habits" aria-pressed="false"><partial name="_EditToggleIcons" /></button></div>
+            <div id="habit-view-controls" class="habit-view-controls" role="group" aria-label="Tracker layout" hidden><button class="btn btn-outline-secondary" type="button" data-habit-view="day">Day</button><button class="btn btn-outline-secondary" type="button" data-habit-view="month">Month</button></div>
+            <details class="habit-range small"><summary><span id="habit-range"></span> ⓘ</summary><p id="habit-edit-window" class="small text-muted"></p></details>
+            <div class="habit-actions"><button id="habit-add" class="btn btn-primary" type="button" hidden>+ Add habit</button><button id="habit-edit" class="btn btn-outline-secondary" type="button" aria-pressed="false">Edit</button></div>
         </div>
     }
 
 
     <div id="habit-empty" class="habit-empty" hidden>
         <h2 class="h4">Set up this month's habits</h2><p>Use habits from a previous month, or start a fresh set. Only definitions and conditions are copied; daily results stay in their original month.</p>
-        <div class="d-flex justify-content-center flex-wrap gap-2"><button id="habit-import" class="btn btn-outline-primary" type="button">Use a previous month</button><button id="habit-fresh" class="btn btn-primary" type="button">Start a fresh set of habits</button></div>
-        <button id="habit-legacy" class="btn btn-link mt-2" type="button">Archived templates</button>
+        <div class="d-flex justify-content-center flex-wrap gap-2"><button id="habit-import" class="btn btn-outline-primary" type="button">Reuse a previous month</button><button id="habit-fresh" class="btn btn-primary" type="button">Start fresh</button></div>
     </div>
     <details id="habit-recovery" class="alert alert-warning" hidden><summary>Unconfirmed habit changes</summary><p>Your last attempted habit change is kept in this tab. Review it against the saved tracker; nothing is submitted automatically.</p><p id="habit-recovery-titles"></p><button id="habit-review-draft" class="btn btn-outline-primary" type="button">Review changes</button><button id="habit-discard-draft" class="btn btn-danger" type="button">Discard changes</button></details>
-    <p id="habit-edit-window" class="small text-muted"></p>
-    <div class="d-flex justify-content-end mb-2"><button id="habit-add" class="btn btn-primary" type="button" hidden>+ Add habit</button></div>
+    @if (Model) { <p id="habit-edit-window" class="small text-muted"></p> }
+    @if (Model) { <button id="habit-add" class="btn btn-primary" type="button" hidden>+ Add habit</button> }
     <div id="habit-grid" class="habit-grid-scroll"></div>
     <div class="habit-legend" id="habit-legend" hidden><span class="habit-success">✓ Success</span><span class="habit-failure">× Not completed</span><span class="text-muted">− Not applicable</span><span class="text-muted">&mdash; Not tracked</span><span id="habit-blank-key">Blank = not recorded</span></div>
     <dialog id="habit-dialog" class="planner-dialog habit-dialog" aria-labelledby="habit-dialog-title"></dialog>

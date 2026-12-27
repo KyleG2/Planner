@@ -59,7 +59,7 @@ public sealed class HabitService(HabitRepository repository, TimeProvider clock)
             return new { items = books.Skip((page - 1) * 10).Take(10).Select(b => new { b.Id, b.Title, b.ModifiedOnUtc, habitCount = b.Definitions.Count }), totalCount = books.Length, pageNumber = page, totalPages = pages };
         }, token);
     }
-    /// <summary>Lists earlier habit-bearing months and retained legacy templates without refreshing or writing records.</summary>
+    /// <summary>Lists earlier habit-bearing months without refreshing or writing records.</summary>
     public Task<object> SetupSourcesAsync(int year, int month, CancellationToken token)
     {
         if (year is < 1900 or > 9998 || month is < 1 or > 12) throw new ArgumentException("Choose a valid target month.");
@@ -68,14 +68,14 @@ public sealed class HabitService(HabitRepository repository, TimeProvider clock)
             var books = (await store.LoadAsync()).Books;
             var target = new DateOnly(year, month, 1);
             object Preview(HabitBook b) => new { b.Id, b.Month, b.Title, b.Version,
-                habits = HabitTimeline.Setup(b).Select(h => new { h.Title, h.Kind, automatic = h.Dependencies.Count > 0 }) };
-            return new { months = EligibleSetupMonths(books,target).Select(Preview),
-                legacyTemplates = books.Where(b => b.Month is null).OrderBy(b => b.Title).Select(Preview) };
+                habits = HabitTimeline.Setup(b).Select(h => new { h.Title, h.Kind, automatic = h.Dependencies.Count > 0 }),
+                earlier = HabitTimeline.Earlier(b).Select(h => new { h.Id, h.Title, h.Kind, automatic = h.Dependencies.Count > 0 }) };
+            return new { months = EligibleSetupMonths(books,target).Select(Preview) };
         }, token);
     }
     /// <summary>Earlier populated months are copy sources; empty, target, future and template books are excluded.</summary>
     public static IEnumerable<HabitBook> EligibleSetupMonths(IEnumerable<HabitBook> books, DateOnly target) =>
-        books.Where(b => b.Month < target && HabitTimeline.Setup(b).Count > 0).OrderByDescending(b => b.Month);
+        books.Where(b => b.Month < target && (HabitTimeline.Setup(b).Count > 0 || HabitTimeline.Earlier(b).Count > 0)).OrderByDescending(b => b.Month);
     /// <summary>Copies only definitions into an empty target, preserving records and every retained source book.</summary>
     public static List<HabitDefinition> CopySetup(SaveHabitBook input, IEnumerable<HabitBook> books)
     {
@@ -86,13 +86,22 @@ public sealed class HabitService(HabitRepository repository, TimeProvider clock)
             throw new ArgumentException("This month already has habits. Reload instead of replacing its setup.");
         if (input.ImportMonthId is not null && input.ImportTemplateId is not null) throw new ArgumentException("Choose one setup source.");
         var source = all.SingleOrDefault(b => b.Id == (input.ImportMonthId ?? input.ImportTemplateId)) ?? throw new ArgumentException("This setup source is unavailable.");
-        if (source.Id == input.Id || input.ImportMonthId is not null && (input.Month is null || source.Month is null || source.Month >= input.Month || HabitTimeline.Setup(source).Count == 0) ||
+        if (source.Id == input.Id || input.ImportMonthId is not null && (input.Month is null || source.Month is null || source.Month >= input.Month) ||
             input.ImportTemplateId is not null && source.Month is not null)
             throw new ArgumentException("Choose an earlier month with habits, or a retained template.");
         if (input.ImportMonthId is not null && string.IsNullOrEmpty(input.ImportSourceVersion) ||
             (input.ImportMonthId is not null || input.ImportSourceVersion is not null) && input.ImportSourceVersion != source.Version)
             throw Stale();
-        return Snapshot(HabitTimeline.Setup(source));
+        var setup=HabitTimeline.Setup(source);
+        var extras=input.ImportEarlierHabitIds ?? [];
+        var earlier=HabitTimeline.Earlier(source).Where(h=>extras.Contains(h.Id)).ToList();
+        if (earlier.Count != extras.Count) throw Stale();
+        setup.AddRange(earlier);
+        if (setup.Count==0 && source.Month.HasValue) throw new ArgumentException("Choose at least one habit to reuse.");
+        if (setup.Count>12) throw new ArgumentException("Choose up to twelve habits.");
+        if (setup.Any(h=>h.Dependencies.Any(d=>d.HabitId is Guid id && setup.All(s=>s.Id!=id))))
+            throw new ArgumentException("Also select the earlier habits used by the automatic conditions.");
+        return Snapshot(setup);
     }
     /// <summary>
     /// Returns the account's recurring-entry and exercise choices for habit conditions.
@@ -179,10 +188,16 @@ public sealed class HabitService(HabitRepository repository, TimeProvider clock)
             input.Date.Year != book.Month.Value.Year || input.Date.Month != book.Month.Value.Month)
             throw new ArgumentException("You can change today and the previous five days only.");
         var identity = book.Definitions.SingleOrDefault(h => h.Id == input.HabitId) ?? throw Missing();
-        var habit = HabitTimeline.At(identity,input.Date) ?? throw new ArgumentException("This habit was not tracked on that date.");
+        var habit = HabitTimeline.ForRecord(identity,input.Date,page.Today) ?? throw new ArgumentException("This habit was not tracked on that date.");
         var value = ValidateValue(habit.Kind, input.Value);
         var old = book.Records.SingleOrDefault(r => r.HabitId == input.HabitId && r.Date == input.Date);
         if (old?.Version != input.ExpectedVersion) throw Stale();
+        if (identity.EffectiveFrom > input.Date)
+        {
+            if (value is null) return Page(book,state);
+            HabitTimeline.ExtendTo(identity,input.Date);
+            await store.SaveBookAsync(new(book.Id,book.Month,book.Title,book.TimeZoneId,book.Version,book.Definitions,null));
+        }
         await SyncAsync(store, state);
         var record = book.Records.SingleOrDefault(r => r.HabitId == input.HabitId && r.Date == input.Date)
             ?? new HabitRecord { HabitId = input.HabitId, Date = input.Date };
@@ -227,7 +242,8 @@ public sealed class HabitService(HabitRepository repository, TimeProvider clock)
         Guid[] deletable = state is not null && canEditLayout && book.Month is not null
             ? book.Definitions.Where(habit => HabitTimeline.DeletionBlock(book, habit) is null).Select(habit => habit.Id).ToArray()
             : [];
-        return new(book, today, from, canEditLayout, state is null ? null : FirstLoggedDate(state.Books), deletable);
+        return new(book, today, from, canEditLayout, state is null ? null : FirstLoggedDate(state.Books), deletable,
+            state is null ? null : NavigationFrom(state.Books,today));
     }
     /// <summary>
     /// Finds the earliest persisted monthly result. Empty layouts and independent templates do not
@@ -237,12 +253,25 @@ public sealed class HabitService(HabitRepository repository, TimeProvider clock)
         books.Where(b => b.Month is not null).SelectMany(b => b.Records).Select(r => (DateOnly?)r.Date).Min();
 
     /// <summary>
-    /// Redirects months before the first persisted result to that result's month. A new account
-    /// starts in its current local month while future setup remains available.
+    /// Allow corrections before the first recorded result, including across a month boundary
+    /// when the previous month already has a layout.
+    /// </summary>
+    public static DateOnly NavigationFrom(IEnumerable<HabitBook> books, DateOnly today)
+    {
+        var earliest = today.AddDays(-5);
+        var month = new DateOnly(today.Year,today.Month,1);
+        if (earliest < month && !books.Any(b=>b.Month==month.AddMonths(-1) && b.Definitions.Count>0))
+            earliest=month;
+        var first=FirstLoggedDate(books);
+        return first < earliest ? first.Value : earliest;
+    }
+
+    /// <summary>
+    /// Keep the first available tracker month reachable.
     /// </summary>
     public static DateOnly ClampMonth(DateOnly requested, IEnumerable<HabitBook> books, DateOnly today)
     {
-        var first = FirstLoggedDate(books) ?? today;
+        var first = NavigationFrom(books,today);
         var minimum = new DateOnly(first.Year, first.Month, 1);
         return requested < minimum ? minimum : requested;
     }

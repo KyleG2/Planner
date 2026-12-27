@@ -14,7 +14,7 @@ BEGIN
  BEGIN
   DECLARE @SourceKind CHAR(1)=JSON_VALUE(@Payload,'$.kind'), @Actual BINARY(8), @ResultJson NVARCHAR(MAX);
   IF @SourceKind='R' SELECT @Actual=Version FROM Planning.Routines WHERE Id=@Id;
-  IF @SourceKind='E' SELECT @Actual=Version FROM Planning.PlannerEntries WHERE Id=@Id AND [Type]<>'A';
+  IF @SourceKind='E' SELECT @Actual=Version FROM Planning.PlannerEntries WHERE Id=@Id AND (@Action<>'RenameSource' OR [Type]<>'A');
   IF @Actual IS NULL THROW 51603,'The planning item is unavailable.',1;
   IF @Action<>'ReadAssignment' AND (@Version IS NULL OR @Actual<>@Version) THROW 51601,'This item changed. Review the saved version.',1;
   IF @Action='RenameSource'
@@ -158,7 +158,21 @@ BEGIN
   IF @Mode='Move' AND @SourceDate<@Today THROW 51600,'Past appearances are historical records. Copy this appointment instead.',1;
   IF @SourceDate IS NULL OR [PlanningInternal].[EntryOccursOn](@Id,@SourceDate)=0 THROW 51601,'The original occurrence is unavailable.',1;
   DECLARE @Definition NVARCHAR(MAX)=JSON_QUERY(@Payload,'$.definition'),@CV BINARY(8)=TRY_CONVERT(BINARY(8),JSON_VALUE(@Payload,'$.calendarVersion'),1);
-  IF @Mode='Move' AND @Recurring=0
+  -- Keep a rescheduled occurrence attached to its series and reminders where the target is free.
+  IF @Mode='Move' AND @Recurring=1 AND (@Date=@SourceDate OR PlanningInternal.EntryOccursOn(@Id,@Date)=0)
+  BEGIN
+   IF @CV IS NULL OR NOT EXISTS(SELECT 1 FROM Planning.PlannerSettings WHERE Id=1 AND Version=@CV)
+    THROW 51601,'Calendar settings changed. Reload before saving.',1;
+   IF EXISTS(SELECT 1 FROM Planning.EntryOutcomes WHERE EntryId=@Id AND [Date] IN (@Date,@SourceDate))
+    THROW 51602,'Recorded appointments retain their dates.',1;
+   SET @Result=@Id;
+   DELETE Planning.PlannerEntryDates WHERE EntryId=@Id AND [Date] IN (@Date,@SourceDate);
+   IF @Date<>@SourceDate INSERT Planning.PlannerEntryDates(EntryId,[Date],IsIncluded) VALUES(@Id,@SourceDate,0);
+   INSERT Planning.PlannerEntryDates(EntryId,[Date],IsIncluded,OverrideTime,[Time],EndTime)
+    VALUES(@Id,@Date,1,1,JSON_VALUE(@Definition,'$.time'),JSON_VALUE(@Definition,'$.endTime'));
+   UPDATE Planning.PlannerEntries SET ModifiedOnUtc=SYSUTCDATETIME() WHERE Id=@Id;
+  END
+  ELSE IF @Mode='Move' AND @Recurring=0
   BEGIN
    SET @Result=@Id;
    EXEC [Planning].[SavePlannerEntry]@Id=@Result OUTPUT,@CreationToken=@Token,@ExpectedVersion=@Version,@CalendarVersion=@CV,@Definition=@Definition;

@@ -45,6 +45,7 @@ public sealed class PlannerEntryData
     public string? CompletedSnapshot { get; set; }
     // Present only in a completed occurrence snapshot; future template edits
     // must not change the times of the occurrence that was already finished.
+    public string? ScheduleOptions { get; set; }
     public Dictionary<string, int>? PlanTimes { get; set; }
     public List<EntryItemData> Items { get; set; } = [];
     public List<EntryTimeData> Times { get; set; } = [];
@@ -63,7 +64,7 @@ public sealed record EntryTimeData(int Weekday, string Start, string? End);
 /// <summary>
 /// Explicit date inclusion or exclusion that takes precedence over the entry's repeating rule.
 /// </summary>
-public sealed record EntryDateData(DateOnly Date, bool IsIncluded, bool OverrideTime = false, string? Time = null);
+public sealed record EntryDateData(DateOnly Date, bool IsIncluded, bool OverrideTime = false, string? Time = null, string? EndTime = null);
 /// <summary>
 /// Dated fulfillment signal used for attendance, completion and automatic habit conditions.
 /// </summary>
@@ -87,6 +88,8 @@ public sealed record PlannerEntrySnapshot(PlannerSettingsData Settings, IReadOnl
 /// </summary>
 public sealed class EntryDefinition
 {
+    public System.Text.Json.JsonElement? Assignment { get; set; }
+    public DateOnly? EffectiveFrom { get; set; }
     public string Type { get; set; } = "S";
     public string Title { get; set; } = "";
     public DateOnly? Date { get; set; }

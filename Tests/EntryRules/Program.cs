@@ -109,14 +109,14 @@ Check(projected.HiddenItems!.Single(e=>e.Id==2) is {Date:var hiddenDate,Version:
 var historicalProjection = new PlannerEntryService(new ProjectionRepository(projectionData),new ProjectionClock(now.AddDays(1)));
 Check((await historicalProjection.CalendarAsync(rules.Today,rules.Today,default)).HiddenItems!.All(e=>!e.CanRestore),"Past hidden occurrences remain discoverable and read only");
 // Sort all matching definitions before paging; default ordering is unchanged.
-var sortedSnapshot=data with {Entries=Enumerable.Range(1,12).Select(i=>new PlannerEntryData {Id=i,Type="P",Title=i%2==0?"Alpha":"Zulu",ModifiedOnUtc=new DateTime(2026,11,1),CreatedDate=monday}).ToArray()};
+var sortedSnapshot=data with {Entries=Enumerable.Range(1,14).Select(i=>new PlannerEntryData {Id=i,Type="P",Title=i%2==0?"Alpha":"Zulu",ModifiedOnUtc=new DateTime(2026,11,1),CreatedDate=monday}).ToArray()};
 var sortedService=new PlannerEntryService(new ProjectionRepository(sortedSnapshot),new ProjectionClock(now));
 var defaultSort=await sortedService.SearchAsync(null,null,false,null,null,1,"todos",default);
-Check(defaultSort.Items.Select(i=>i.Id).SequenceEqual(Enumerable.Range(3,10).Reverse()),"Default modified order retains descending ID ties");
+Check(defaultSort.Items.Select(i=>i.Id).SequenceEqual(Enumerable.Range(3,12).Reverse()),"Default modified order retains descending ID ties");
 var nameSort=await sortedService.SearchAsync(null,null,false,null,null,1,"todos",default,"name");
 Check(nameSort.Items.Take(6).Select(i=>i.Id).SequenceEqual(new[]{2,4,6,8,10,12}),"Name sorting has stable ascending identity ties");
 var namePage=await sortedService.SearchAsync(null,null,false,null,null,2,"todos",default,"name");
-Check(namePage.Items.Select(i=>i.Id).SequenceEqual(new[]{9,11}),"Selected sorting remains coherent across pages");
+Check(namePage.Items.Select(i=>i.Id).SequenceEqual(new[]{11,13}),"Selected sorting remains coherent across pages");
 var reverseName=await sortedService.SearchAsync(null,null,false,null,null,1,"todos",default,"nameDesc");
 Check(reverseName.Items.Take(6).All(i=>i.Title=="Zulu"),"Reverse-name sort uses the requested field");
 Console.WriteLine($"{checks} entry rule checks passed.");

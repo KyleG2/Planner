@@ -1,0 +1,38 @@
+# Import inside each public Planner site. Only navigation requests get HTML.
+handle_errors 502 503 504 {
+    @plannerPage {
+        method GET HEAD
+        header Accept *text/html*
+    }
+    handle @plannerPage {
+        header {
+            Content-Type "text/html; charset=utf-8"
+            Cache-Control "no-store"
+            Retry-After "20"
+            X-Robots-Tag "noindex"
+            Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+        }
+        respond `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="20">
+<title>Planner will be back shortly</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; min-height:100vh; display:grid; place-items:center; background:#f7f4e9; color:#203c30; font:1rem/1.6 system-ui,sans-serif }
+main { margin:1rem; max-width:32rem; padding:clamp(1.5rem,6vw,3rem); border:1px solid #d9ddcb; border-radius:1.5rem; background:#fffef8 }
+strong { display:flex; align-items:center; gap:.55rem; color:#206c54 }
+h1 { font:normal clamp(2rem,6vw,2.7rem)/1.12 Georgia,serif; margin:1.5rem 0 1rem }
+a { display:inline-block; margin-top:.6rem; background:#206c54; color:white; font-weight:600; padding:.65rem 1.15rem; border-radius:.65rem; text-decoration:none }
+</style></head>
+<body><main><strong><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 18C-1 4 13 9 20 3c2 13-3 20-15 15Zm-2 4c2-6 8-7 12-11"/></svg>Planner</strong>
+<h1>We’ll be back shortly</h1>
+<p>Planner is temporarily unavailable. If an update is in progress, it usually takes a few minutes.</p>
+<p>This page will try again in 20 seconds.</p>
+<a href="">Try again now</a></main></body></html>` 503
+    }
+    handle {
+        header Cache-Control no-store
+        respond "Planner is temporarily unavailable." 503
+    }
+}

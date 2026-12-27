@@ -91,15 +91,28 @@ BEGIN
         END
         ELSE IF @Action='RemoveSchedule'
         BEGIN
-            IF @Type='P' THROW 51600,'Permanent lists do not have a schedule.',1;
+            IF @Type='P' BEGIN
+                DELETE Planning.PermanentListDates WHERE EntryId=@Id AND [Date]>=@Today;
+                UPDATE Planning.PlannerEntries SET ScheduleOptions=NULL,RuleFrom=NULL WHERE Id=@Id;
+            END;
             UPDATE [Planning].[PlannerEntries] SET IsScheduled=0 WHERE Id=@Id;
-            DELETE FROM [Planning].[PlannerEntryDates] WHERE EntryId=@Id;
-            DELETE FROM [Planning].[PlannerEntryProgress] WHERE EntryId=@Id;
+            DELETE FROM [Planning].[PlannerEntryDates] WHERE EntryId=@Id AND [Date]>=@Today;
+        END
+        ELSE IF @Type='P' AND @Action IN ('HideOccurrence','Date')
+        BEGIN
+            IF @Date IS NULL OR @Date<@Today OR @Date>@Max OR @Selected IS NOT NULL
+                THROW 51600,'Choose an editable list date.',1;
+            DELETE Planning.PlannerEntryDates WHERE EntryId=@Id AND [Date]=@Date;
+            IF @Action='HideOccurrence' BEGIN
+                DELETE Planning.PermanentListDates WHERE EntryId=@Id AND [Date]=@Date;
+                IF EXISTS(SELECT 1 FROM Planning.PlannerEntries WHERE Id=@Id AND RuleFrom<=@Date AND PlanningInternal.AssignmentMatches(ScheduleOptions,@Date)=1)
+                    INSERT Planning.PlannerEntryDates(EntryId,[Date],IsIncluded) VALUES(@Id,@Date,0);
+            END;
         END
         ELSE IF @Action='HideOccurrence'
         BEGIN
             -- Removing a calendar placement never changes locked checklist content.
-            IF @Type='P' OR @Date IS NULL OR @Date>@Max OR [PlanningInternal].[EntryOccursOn](@Id,@Date)=0
+            IF @Type='P' OR @Date IS NULL OR @Date<@Today OR @Date<=@Through OR @Date>@Max OR [PlanningInternal].[EntryOccursOn](@Id,@Date)=0
                 THROW 51600,'Choose an existing scheduled occurrence.',1;
             IF @Recurring=1
             BEGIN

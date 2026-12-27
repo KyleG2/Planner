@@ -38,10 +38,24 @@ public sealed class DayPlanService(IPlanRepository plans, PlanTreeService trees,
                 return new(date,Today,ScheduleRules.MaxDate(Today),[],"Unavailable");
             var frozen=stored.Deserialize<DayPlanView>(new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
             var current=await plans.GetAsync(token);
+            // Attendance is a dated outcome. Keep captured content immutable and
+            // recheck membership and versions before enabling a correction.
+            var attendance=date>=Today.AddDays(-5) && frozen.Items.Any(i=>i.Type=="Appointment / event")
+                ? await entryRepository.GetAsync(null,token) : null;
+            var rules=attendance is null?null:new EntryRules(attendance,clock.GetUtcNow());
             return frozen with {Today=Today,MaxDate=ScheduleRules.MaxDate(Today),HistoryStatus="Captured",
                 Items=frozen.Items.Select(item=>{
                     var session=current.Sessions?.FirstOrDefault(s=>s.SessionKey==item.Key);
                     var progress=current.HistoricalProgress?.FirstOrDefault(p=>p.Kind==item.Kind&&p.Id==item.Id&&p.Origin==item.Origin&&p.Path==item.Path);
+                    if(item.Kind=="E" && item.Type=="Appointment / event" && item.Origin>=Today.AddDays(-5) && item.Origin<=Today &&
+                        attendance?.Entries.FirstOrDefault(e=>e.Id==item.Id && e.Type=="A") is {} entry && rules!.Occurs(entry,item.Origin))
+                    {
+                        var attended=entry.Outcomes.FirstOrDefault(o=>o.Date==item.Origin)?.IsFulfilled
+                            ?? progress?.IsCompleted ?? item.IsCompleted;
+                        return item with {CanCheck=true,IsLocked=false,Version=entry.Version,
+                            CalendarVersion=Convert.ToBase64String(attendance.Settings.Version),IsCompleted=attended,
+                            CompletedAtUtc=attended?progress?.CompletedAtUtc??item.CompletedAtUtc:null};
+                    }
                     return item with {CanCheck=false,IsLocked=true,
                         IsCompleted=session?.IsFinalized??progress?.IsCompleted??item.IsCompleted,
                         CompletedAtUtc=session is not null?session.FinishedAtUtc:progress is not null?progress.CompletedAtUtc:item.CompletedAtUtc};
@@ -77,7 +91,7 @@ public sealed class DayPlanService(IPlanRepository plans, PlanTreeService trees,
         foreach (var routine in data.Routines)
         {
             var tree = await Tree("R", routine.Id);
-            var span = Math.Min(30, 1 + Math.Max(0, PlanTiming.End(tree.Root) / 1440));
+            var span = PlanTiming.Lookback(tree.Root,routine.ScheduleOptions);
             // Look back by the plan extent: a leaf displayed today may belong to a routine that
             // started on an earlier date.
             for (var origin = date.AddDays(-span); origin <= date; origin = origin.AddDays(1))
@@ -90,7 +104,7 @@ public sealed class DayPlanService(IPlanRepository plans, PlanTreeService trees,
                 var leaves = PlanTiming.Flatten(occurrence);
                 var occurrenceSpan=Math.Max(0,PlanTiming.End(occurrence)/1440);
                 if (origin.AddDays(occurrenceSpan)<date) continue;
-                roots.Add(routine with {OriginDate=origin});
+                roots.Add(routine with {OriginDate=origin, OccurrenceTime=Time(occurrence.Start)});
                 foreach (var leaf in leaves.Where(l => OnDay(l, origin, occurrenceSpan)))
                 {
                     var done = state.Completions.Find(c => c.Kind == "R" && c.Id == routine.Id && c.Origin == origin && c.Path == leaf.Path);
@@ -109,12 +123,12 @@ public sealed class DayPlanService(IPlanRepository plans, PlanTreeService trees,
         foreach (var entry in entryData.Entries.Where(e => e.IsScheduled && e.Type != "P"))
         {
             var list = entry.Type is "O" or "R";
-            var tree = list ? await Tree("E", entry.Id) : null;
+            var tree = list ? PlanTreeService.EntryTree(entry,state.Timings.Find(t=>t.Kind=="E"&&t.Id==entry.Id)?.Times??[]) : null;
             // Include the latest completed list snapshot when calculating spillover, so later
             // template edits cannot move or rename completed work.
             var frozen = PlanTreeService.FrozenEntry(entry);
             var frozenTree = frozen is not null ? PlanTreeService.EntryTree(frozen, frozen.PlanTimes ?? []) : null;
-            var span = Math.Max(tree is null ? 0 : PlanTreeService.Span(tree.Root), frozenTree is null ? 0 : PlanTreeService.Span(frozenTree));
+            var span = Math.Max(tree is null ? 0 : PlanTreeService.Span(tree), frozenTree is null ? 0 : PlanTreeService.Span(frozenTree));
             for (var origin = date.AddDays(-span); origin <= date; origin = origin.AddDays(1))
             {
                 if (!rules.Occurs(entry, origin)) continue;
@@ -131,7 +145,7 @@ public sealed class DayPlanService(IPlanRepository plans, PlanTreeService trees,
                 // cached definition must not accumulate shifts across dates.
                 var node = tree is null ? null : definition.PlanTimes is not null || isFrozen
                     ? PlanTreeService.EntryTree(definition, definition.PlanTimes ?? [], start)
-                    : System.Text.Json.JsonSerializer.Deserialize<PlanNode>(System.Text.Json.JsonSerializer.Serialize(tree.Root))!;
+                    : System.Text.Json.JsonSerializer.Deserialize<PlanNode>(System.Text.Json.JsonSerializer.Serialize(tree))!;
                 if (node is not null && start is null && definition.Dates.Any(d=>d.Date==origin&&d.OverrideTime))
                     node.Start=null;
                 if (node is not null && start is not null)

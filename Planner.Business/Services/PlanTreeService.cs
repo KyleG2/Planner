@@ -67,7 +67,7 @@ public sealed class PlanTreeService(IPlanRepository plans, IRoutineRepository ro
                     var linked = (await Routine(referenceId.Value, new(ancestors), depth + 1)).Root;
                     // A reference placement may shift this expanded copy. Its source routine timing
                     // map remains untouched.
-                    var offset = node.Start.HasValue ? node.Start.Value - (linked.Start ?? 0) : 0;
+                    var offset = node.Start.HasValue ? node.Start.Value - (PlanTiming.Anchor(linked) ?? 0) : 0;
                     PlanTiming.Shift(linked, offset);
                     node.Title = linked.Title; node.Type = linked.Type; node.RoutineId = referenceId;
                     node.SourceVersion=linked.SourceVersion;node.TimingVersion=linked.TimingVersion;
@@ -82,7 +82,7 @@ public sealed class PlanTreeService(IPlanRepository plans, IRoutineRepository ro
             return (root, data.Version);
         }
         var result = await Routine(id, []);
-        PlanTiming.Align(result.Root, false);
+        // A read must not turn an untimed step into a saved placement.
         return new(kind, id, result.Version, timing?.Version, result.Root);
     }
     /// <summary>
@@ -162,13 +162,13 @@ public sealed class PlanTreeService(IPlanRepository plans, IRoutineRepository ro
         }
         // First detect conflicts without moving anything. The caller sees either a new-time request
         // or a repaired preview and must confirm shifts before they are saved.
-        var valid = PlanTiming.Align(view.Root, false);
+        var valid = PlanTiming.Align(view.Root, false, out var conflict);
         if (!valid && edit.Action == "Move" && !edit.Minutes.HasValue)
-            return new(false, true, false, "Choose a new start time for the moved item. Its children will keep their spacing.", view);
+            return new(false, true, false, $"{conflict} Choose a new start time for the moved item. Its children will keep their spacing.", view);
         if (!valid && !edit.ConfirmShifts)
         {
             PlanTiming.Align(view.Root, true);
-            return new(false, false, true, "These times overlap. Shift the conflicting items to follow in order? The preview shows their proposed times.", view);
+            return new(false, false, true, $"{conflict} Shift the conflicting items to follow in order? The preview shows their proposed times.", view);
         }
         if (!valid) PlanTiming.Align(view.Root, true);
         if (PlanTiming.All(view.Root).Any(n => n.Start is < 0 or >= 44640)) throw new ArgumentException("The shifted plan must fit within 31 days.");

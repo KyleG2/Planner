@@ -129,6 +129,7 @@ public sealed class StructuralDraftService(IEditorDraftRepository drafts,IRoutin
         if (schedule is not null) {
             var calendar=await entryService.ContextAsync(token);
             schedule.Validate(calendar.Today,calendar.MaxDate);
+            if(row.Kind=="R") PlanTiming.ValidateSchedule(TimingTree(doc),schedule,calendar.Today);
         }
         var payload=Encode(new {schedule,title=doc.Title.Trim(),type=doc.Type,rootStart=doc.Start,nodes=Flatten(doc),oldNodes=Flatten(original),definition,
             copies=doc.CopySources.Select(c=>new {draftId=c.DraftId,version=Hex(c.Version)}),
@@ -164,6 +165,9 @@ public sealed class StructuralDraftService(IEditorDraftRepository drafts,IRoutin
     }
 
     /// <summary>Checks the final editable values and coherent times before the publish transaction.</summary>
+    private static PlanNode TimingTree(StructuralDraft doc) => new() {Key="root",Title=doc.Title,Start=doc.Start,
+        Children=doc.Type=="Gym"?[]:doc.Nodes.Select(n=>Timing(n,doc.References)).ToList()};
+
     public static void ValidateComplete(StructuralDraft doc,string kind)
     {
         if(string.IsNullOrWhiteSpace(doc.Title))throw new ArgumentException("Enter a definition title.");
@@ -174,8 +178,9 @@ public sealed class StructuralDraftService(IEditorDraftRepository drafts,IRoutin
             if(string.IsNullOrWhiteSpace(n.Title)||n.Title.Length>(n.Kind is "Step" or "Container"?75:n.Kind=="To-do"?300:150))throw new ArgumentException("Enter a valid name or text for every item.");
             if(n.Kind=="Exercise"&&(n.Weight is <0 or >999999.99m||decimal.Round(n.Weight,2)!=n.Weight||n.Sets<1||n.Rest<0))throw new ArgumentException("Check exercise weight, sets and rest.");
         }
-        var tree=new PlanNode {Key="root",Title=doc.Title,Start=doc.Start,Children=doc.Type=="Gym"?[]:doc.Nodes.Select(n=>Timing(n,doc.References)).ToList()};
-        if(!PlanTiming.Align(tree,false)||PlanTiming.All(tree).Any(n=>n.Start is <0 or >=44640))throw new ArgumentException("Planned times conflict. Review order and times before saving.");
+        var tree=TimingTree(doc);
+        if (!PlanTiming.Align(tree, false, out var conflict,kind=="R")) throw new ArgumentException(conflict);
+        if (PlanTiming.All(tree).Any(n => n.Start is <0 or >=44640)) throw new ArgumentException("Planned times must fit within 31 days.");
         if(doc.Type=="P"&&(doc.Start.HasValue||doc.Nodes.Any(n=>n.Start.HasValue)))throw new ArgumentException("Permanent lists do not have individual planned times.");
     }
 
@@ -208,7 +213,7 @@ public sealed class StructuralDraftService(IEditorDraftRepository drafts,IRoutin
         if(n.Kind=="Reference") {
             if(n.ReferenceId is not int id||!references.TryGetValue(id,out var source))throw new ArgumentException("Reload the linked routine before saving.");
             var linked=JsonSerializer.Deserialize<PlanNode>(Encode(source.Root),Json)!;
-            var offset=n.Start.HasValue?n.Start.Value-(linked.Start??0):0;PlanTiming.Shift(linked,offset);linked.Key=n.Key;return linked;
+            var offset=n.Start.HasValue?n.Start.Value-(PlanTiming.Anchor(linked) ?? 0):0;PlanTiming.Shift(linked,offset);linked.Key=n.Key;return linked;
         }
         return new PlanNode {Key=n.Key,Title=n.Title,Type=n.Kind,Start=n.Start,Children=n.Children.Select(c=>Timing(c,references)).ToList()};
     }

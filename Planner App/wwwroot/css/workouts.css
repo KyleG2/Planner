@@ -468,7 +468,8 @@
     overscroll-behavior-x:contain;
 }
 .session-history-table {
-    min-width:40rem;
+    width:100%;
+    table-layout:fixed;
 }
 .session-history-table td:first-child {
     white-space:nowrap;
@@ -476,8 +477,38 @@
 .session-history-table td {
     overflow-wrap:anywhere;
 }
-.session-history-table td:nth-child(2) {
-    min-width:12rem;
+.session-history-table th { overflow-wrap:anywhere; }
+.session-history-table th:first-child { width:8.25rem; }
+.session-history-table:not(.cardio-history) th:nth-last-child(-n+2) { width:8rem; }
+/* Keep the document centred when the final page is shorter. */
+html:has(:is(#workout-app,#cardio-app)[data-mode="history"]) { scrollbar-gutter:stable; }
+#history-status, #cardio-status { overflow-wrap:anywhere; }
+@media (max-width:48rem) {
+    /* A session uses its own row group. The wide comparison matrix remains scrollable. */
+    .session-history-table, .session-history-table tbody { display:block; width:100%; min-width:0; }
+    .session-history-table thead {
+        position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    .session-history-table tr {
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        background:var(--planner-paper);
+        border:1px solid var(--planner-border);
+        border-radius:.75rem;
+        padding:.85rem;
+        gap:.4rem .8rem;
+        margin-bottom:.75rem;
+    }
+    .session-history-table tbody tr td {
+        min-width:0; padding:0; border:0; background:transparent;
+        white-space:normal; overflow-wrap:anywhere;
+    }
+    .session-history-table td:nth-child(-n+3) { grid-column:1/-1; }
+    .session-history-table td:nth-child(2) { font-size:1.1rem; font-weight:600; }
+    .session-history-table td[data-label]::before {
+        content:attr(data-label); display:block; font-size:.8rem;
+        color:var(--planner-muted); font-weight:600;
+    }
 }
 .session-history-scroll:focus-visible, .workout-history-scroll:focus-visible {
     outline:2px solid var(--planner-green);
@@ -667,9 +698,7 @@
     padding:1rem .7rem;
     vertical-align:middle;
 }
-.cardio-history th {
-    white-space:nowrap;
-}
+.cardio-history th { overflow-wrap:anywhere; }
 #start-activity {
     margin-bottom:.6rem
 }

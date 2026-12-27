@@ -155,6 +155,11 @@ marker lets site.js clear private browser drafts after an account change.
     <script src="~/js/habit-timeline.js" asp-append-version="true"></script>
     <script src="~/js/assignment-schedule.js" asp-append-version="true"></script>
     <script src="~/js/plan-actions.js" asp-append-version="true"></script>
+    @if (User.Identity?.IsAuthenticated == true && !Planner.Identity.Demos.DemoTicket.IsDemo(User))
+    {
+        <script src="~/js/reminders.js" asp-append-version="true"></script>
+    }
+    <script src="~/js/library.js" asp-append-version="true"></script>
     <script src="~/js/routine-navigation.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

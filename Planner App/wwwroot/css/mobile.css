@@ -432,6 +432,38 @@
         justify-content:center;
     }
 }
+/* The plan and calendar use a fourth track for the jump back to today. */
+@media (max-width:600px) {
+    :is(#day-plan-app,[data-schedule-app]) .planner-date-controls {
+        grid-template-columns:clamp(2rem,10vw,2.75rem) minmax(0,1fr) clamp(2rem,10vw,2.75rem) auto;
+        gap:clamp(.18rem,1vw,.4rem);
+    }
+    :is(#day-plan-app,[data-schedule-app]) .date-secondary-controls {
+        grid-column:auto;
+    }
+    :is(#day-plan-app,[data-schedule-app]) .planner-date-controls .btn {
+        padding-inline:.4rem;
+        min-width:0;
+    }
+    #schedule-month-navigation form { grid-template-columns:minmax(0,1fr) 3.6rem auto; }
+    #chosen-month.form-select { background-position:right .25rem center; background-size:.75rem; padding-right:1.1rem; }
+    #chosen-year { appearance:textfield; }
+    #chosen-year::-webkit-inner-spin-button { appearance:none; }
+}
+@media (max-width:460px) {
+    :is(#day-plan-app,[data-schedule-app]) .planner-date-controls .btn {
+        font-size:.875rem;
+        padding-inline:.3rem;
+    }
+}
+@media (max-width:360px) {
+    #current-month .month-long { display:none; }
+    #current-month .month-short { display:inline; }
+    #schedule-month-navigation form { grid-template-columns:minmax(0,1fr) 3rem auto; gap:.15rem; }
+    #schedule-month-navigation :is(.form-select,.form-control) { padding-left:.2rem; }
+    #schedule-month-navigation .form-control { padding-right:0; }
+    #schedule-month-navigation .btn { padding-inline:.2rem; }
+}
 /* Respect reduced-motion preferences by removing animated or translated feedback. */
 @media (prefers-reduced-motion:reduce) {
     *,*::before,*::after {

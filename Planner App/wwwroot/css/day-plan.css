@@ -54,22 +54,6 @@
     min-width:0;
     background:#f3f8fc
 }
-.plan-type-todo {
-    border-left-color:#308b64;
-    background:#f1faf5
-}
-.plan-type-gym {
-    border-left-color:#b43d3d;
-    background:#fff2f1
-}
-.plan-type-task {
-    border-left-color:#a6802c;
-    background:#fff9e9
-}
-.plan-type-event {
-    border-left-color:#9a6baf;
-    background:#faf4fc
-}
 /* Card text can shrink and wrap while the check target retains its width. */
 .plan-card-content {
     min-width:0;
@@ -310,3 +294,5 @@
 .plan-check-target:has(input:disabled) {
     cursor:default
 }
+
+.plan-card.reminder-target { outline: 3px solid var(--planner-green); outline-offset: 3px; }

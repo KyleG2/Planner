@@ -28,7 +28,7 @@ public sealed record BankHolidayImportData(string Region, DateOnly Date, string 
 /// occurrence.
 /// </summary>
 public sealed record ScheduledRoutineData(int Id, string Name, string TypeCode, DateTime CreatedOnUtc,
-    DateTime? ModifiedOnUtc, string? DayKind, byte? WeekdayMask, string? WeekdayMode, int ManualDateCount, DateOnly? OriginDate = null, int? IntervalEvery = null, string? IntervalUnit = null, DateOnly? IntervalStartDate = null, string? ScheduleOptions = null, DateOnly? RuleFrom = null);
+    DateTime? ModifiedOnUtc, string? DayKind, byte? WeekdayMask, string? WeekdayMode, int ManualDateCount, DateOnly? OriginDate = null, int? IntervalEvery = null, string? IntervalUnit = null, DateOnly? IntervalStartDate = null, string? ScheduleOptions = null, DateOnly? RuleFrom = null, string? OccurrenceTime = null);
 /// <summary>
 /// Explicit routine inclusion or exclusion for one date, overriding the recurring rule.
 /// </summary>

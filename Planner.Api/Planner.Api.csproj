@@ -20,4 +20,9 @@ in-process dependencies, distinct from the website-to-API HTTP call.
     <ProjectReference Include="..\Planner.DataAccess\Planner.DataAccess.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="WebPush" Version="1.0.13" />
+  </ItemGroup>
+
 </Project>

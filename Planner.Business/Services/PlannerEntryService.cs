@@ -16,6 +16,14 @@ namespace Planner.Business.Services;
 /// </summary>
 public sealed class PlannerEntryService(IPlannerEntryRepository repository, TimeProvider clock, PlanTreeService? trees = null, IPlanRepository? plans = null)
 {
+    // GetPlannerData already includes ordered checklist items. Reuse that snapshot
+    // instead of opening another SQL transaction per list on every calendar/search read.
+    private Planner.Business.Models.Plans.PlanNode? ListTiming(PlannerEntryData entry,Planner.DataAccess.Contracts.Plans.PlanStateData? state)
+    {
+        if(trees is null || entry.Type is not ("O" or "R")) return null;
+        return PlanTreeService.EntryTree(entry,state?.Timings.Find(t=>t.Kind=="E" && t.Id==entry.Id)?.Times??[]);
+    }
+
     /// <summary>
     /// Derives London planning boundaries and encodes the settings version used to guard entry edits.
     /// </summary>
@@ -118,19 +126,19 @@ public sealed class PlannerEntryService(IPlannerEntryRepository repository, Time
             var date = rules.DefaultOccurrence(entry);
             if (start is DateOnly from && end is DateOnly to)
             {
-                var tree = trees is not null && entry.Type is "O" or "R" ? await trees.GetAsync("E", entry.Id, token, planState) : null;
+                var tree = ListTiming(entry,planState);
                 // Compare current and preserved completed timing extents so historical completed
                 // content remains discoverable after template changes.
                 var frozen = PlanTreeService.FrozenEntry(entry);
                 var frozenTree = frozen is not null ? PlanTreeService.EntryTree(frozen, frozen.PlanTimes ?? []) : null;
-                var span = Math.Max(tree is null ? 0 : PlanTreeService.Span(tree.Root), frozenTree is null ? 0 : PlanTreeService.Span(frozenTree));
+                var span = Math.Max(tree is null ? 0 : PlanTreeService.Span(tree), frozenTree is null ? 0 : PlanTreeService.Span(frozenTree));
                 date = null;
                 // Search the origin dates before the requested range too: a long checklist can start
                 // earlier and still contain work inside the filter.
                 for (var candidate = from.AddDays(-span) < entry.CreatedDate ? entry.CreatedDate : from.AddDays(-span); candidate <= to; candidate = candidate.AddDays(1))
                     if (rules.Occurs(entry, candidate) && (!activeOnly || rules.Active(entry, candidate)))
                     {
-                        var occurrence = candidate == entry.CompletedThroughDate && frozenTree is not null ? frozenTree : tree?.Root;
+                        var occurrence = candidate == entry.CompletedThroughDate && frozenTree is not null ? frozenTree : tree;
                         var startTime = candidate == entry.CompletedThroughDate && frozenTree is not null ? PlanTreeService.OccurrenceTime(frozen!, candidate) : rules.Times(entry, candidate).Start;
                         var shift = startTime is null || occurrence is null ? 0 : EntryRules.ParseTime(startTime).Hour * 60 + EntryRules.ParseTime(startTime).Minute - (occurrence.Start ?? 0);
                         // Shift the tree extent to this occurrence's actual start before deciding
@@ -145,11 +153,12 @@ public sealed class PlannerEntryService(IPlannerEntryRepository repository, Time
             cards.Add(new(entry.Id, entry.Title, entry.Type, date, date is DateOnly d ? rules.Times(entry, d).Start : entry.Time,
                 entry.ModifiedOnUtc, active, entry.IsScheduled, entry.Version, entry.IsRecurring, entry.IsAllDay));
         }
-        var total = cards.Count; var pages = Math.Max(1, (total + 9) / 10); page = Math.Min(page, pages);
+        const int pageSize = 12;
+        var total = cards.Count; var pages = Math.Max(1, (total + pageSize - 1) / pageSize); page = Math.Min(page, pages);
         var ordered = sort == "name" ? cards.OrderBy(c => c.Title, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Id)
             : sort == "nameDesc" ? cards.OrderByDescending(c => c.Title, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Id)
             : cards.OrderByDescending(c => c.ModifiedOnUtc).ThenByDescending(c => c.Id);
-        return new(ordered.Skip((page - 1) * 10).Take(10).ToArray(), total, page, pages, Context(data));
+        return new(ordered.Skip((page - 1) * pageSize).Take(pageSize).ToArray(), total, page, pages, Context(data));
     }
     /// <summary>
     /// Expands entries over the requested calendar range and retains each multi-day occurrence's
@@ -163,22 +172,22 @@ public sealed class PlannerEntryService(IPlannerEntryRepository repository, Time
         var items = new List<CalendarEntry>();
         var planState = plans is null ? null : await plans.GetAsync(token);
         foreach (var entry in data.Entries) {
-            var tree = trees is not null && entry.Type is "O" or "R" ? await trees.GetAsync("E", entry.Id, token, planState) : null;
+            var tree = ListTiming(entry,planState);
             var frozen = PlanTreeService.FrozenEntry(entry);
             var frozenTree = frozen is not null ? PlanTreeService.EntryTree(frozen, frozen.PlanTimes ?? []) : null;
-            var span = Math.Max(tree is null ? 0 : PlanTreeService.Span(tree.Root), frozenTree is null ? 0 : PlanTreeService.Span(frozenTree));
+            var span = Math.Max(tree is null ? 0 : PlanTreeService.Span(tree), frozenTree is null ? 0 : PlanTreeService.Span(frozenTree));
             for (var date = start.AddDays(-span); date <= end; date = date.AddDays(1))
                 if (rules.Occurs(entry, date))
                 {
                     var times = rules.Times(entry, date);
                     var title = entry.Type == "R" && date == entry.CompletedThroughDate && entry.CompletedSnapshot is not null
                         ? System.Text.Json.JsonSerializer.Deserialize<PlannerEntryData>(entry.CompletedSnapshot)?.Title ?? entry.Title : entry.Title;
-                    var occurrence = date == entry.CompletedThroughDate && frozenTree is not null ? frozenTree : tree?.Root;
+                    var occurrence = date == entry.CompletedThroughDate && frozenTree is not null ? frozenTree : tree;
                     var startTime = date == entry.CompletedThroughDate && frozenTree is not null ? PlanTreeService.OccurrenceTime(frozen!, date) : times.Start;
                     var actualSpan = occurrence is null ? 0 : Math.Max(0,(PlanTiming.End(occurrence) + (startTime is null ? 0 : EntryRules.ParseTime(startTime).Hour*60 + EntryRules.ParseTime(startTime).Minute - (occurrence.Start ?? 0))) / 1440);
                     for (var shown = date < start ? start : date; shown <= date.AddDays(actualSpan) && shown <= end; shown = shown.AddDays(1))
                         items.Add(new(entry.Id, title, entry.Type, shown, shown == date ? startTime : null, times.End, rules.Active(entry, date),
-                            rules.Completed(entry, date), entry.Location, entry.Attendees, entry.Version, entry.IsRecurring, entry.IsAllDay, entry.Outcomes.Any(o => o.Date == date && o.IsFulfilled), date));
+                            rules.Completed(entry, date), entry.Location, entry.Attendees, entry.Version, entry.IsRecurring, entry.Type == "A" && times.Start is null, entry.Outcomes.Any(o => o.Date == date && o.IsFulfilled), date));
                 }
         }
         foreach(var link in (planState?.PermanentDates??[]).Where(l=>l.Date>=start&&l.Date<=end)){
@@ -190,12 +199,18 @@ public sealed class PlannerEntryService(IPlannerEntryRepository repository, Time
             items.RemoveAll(item=>item.Date<rules.Today);
             foreach(var row in history.EnumerateArray()){
                 var captured=System.Text.Json.JsonSerializer.Deserialize<Planner.Business.Models.Plans.DayPlanView>(row.GetProperty("content").GetRawText(),new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
-                if(captured?.Date<rules.Today&&captured.Calendar is not null)items.AddRange(captured.Calendar.Entries);
+                if(captured?.Date<rules.Today&&captured.Calendar is not null)
+                    items.AddRange(captured.Calendar.Entries.Select(item=>{
+                        if(item.Type!="A")return item;
+                        var origin=item.OriginDate??item.Date;
+                        var outcome=data.Entries.FirstOrDefault(e=>e.Id==item.Id)?.Outcomes.FirstOrDefault(o=>o.Date==origin);
+                        return outcome is null ? item : item with {IsAttended=outcome.IsFulfilled};
+                    }));
             }
         }
         // Hidden occurrences are absent from both the visible projection and date-filtered search.
         // Return their sparse exclusions separately so hiding an empty section cannot hide recovery.
-        var hidden = data.Entries.Where(e => e.IsScheduled && e.IsRecurring)
+        var hidden = data.Entries.Where(e => e.Type == "P" || e.IsScheduled && e.IsRecurring)
             .SelectMany(e => e.Dates.Where(d => !d.IsIncluded && d.Date >= start && d.Date <= end)
                 .Select(d => new HiddenCalendarEntry(e.Id, e.Title, e.Type, d.Date, e.Version,
                     d.Date >= rules.Today && d.Date <= rules.MaxDate &&
@@ -214,6 +229,16 @@ public sealed class PlannerEntryService(IPlannerEntryRepository repository, Time
         var data = await repository.GetAsync(id, token);
         var previous = id is null ? null : data.Entries.Single();
         Validate(input.Definition, previous, Context(data));
+        if (input.Definition.Assignment is {} json)
+        {
+            if (id!=null || input.Definition.Type!="A") throw new ArgumentException("Only new appointments accept an initial schedule.");
+            var options=System.Text.Json.JsonSerializerOptions.Web;
+            var schedule=System.Text.Json.JsonSerializer.Deserialize<Planner.Business.Models.Plans.AssignmentSchedule>(json,options)
+                ?? throw new ArgumentException("Invalid appointment schedule.");
+            var context=Context(data);
+            schedule.Validate(context.Today,context.MaxDate);
+            input.Definition.Assignment=System.Text.Json.JsonSerializer.SerializeToElement(schedule,options);
+        }
         // Definition edits may retain saved timings. Reject an order that would introduce overlaps;
         // Times & order provides the confirmation workflow for shifts.
         if (previous is not null && previous.Type is "O" or "R" or "P" && plans is not null)
@@ -225,7 +250,8 @@ public sealed class PlannerEntryService(IPlannerEntryRepository repository, Time
                     SameTimeEveryDay = input.Definition.SameTimeEveryDay,
                     Items = input.Definition.Items.Select((i, index) => new EntryItemData(i.Id, i.Text, index + 1, false)).ToList() };
                 var tree = PlanTreeService.EntryTree(proposed, timing.Times);
-                if (!PlanTiming.Align(tree, false)) throw new ArgumentException("Use Times & order to move timed items. It will ask before shifting any conflicts.");
+                if (!PlanTiming.Align(tree, false, out var conflict))
+                    throw new ArgumentException($"{conflict} Use Times & order to adjust the move.");
                 if (PlanTiming.All(tree).Any(n => n.Start is < 0 or >= 44640)) throw new ArgumentException("The shifted list must fit within 31 days.");
             }
         }

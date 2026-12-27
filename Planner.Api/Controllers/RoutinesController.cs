@@ -16,7 +16,7 @@ namespace Planner.Api.Controllers;
 [Route("api/routines")]
 public sealed class RoutinesController : ControllerBase
 {
-    private const int PageSize = 10;
+    private const int PageSize = 12;
     private readonly IRoutineService _routineService;
 
     /// <summary>

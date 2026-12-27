@@ -23,6 +23,7 @@ public sealed class EntryRules(PlannerEntrySnapshot snapshot, DateTimeOffset now
     public DateTime LocalNow { get; } = TimeZoneInfo.ConvertTime(now, Zone).DateTime;
     public DateOnly Today => DateOnly.FromDateTime(LocalNow);
     public DateOnly MaxDate => ScheduleRules.MaxDate(Today);
+    private readonly Dictionary<string,Planner.Business.Models.Plans.AssignmentSchedule> series=new();
     private readonly Dictionary<DateOnly, CalendarDayData> days = snapshot.DayOverrides.ToDictionary(d => d.Date);
     private readonly HashSet<DateOnly> holidays = snapshot.BankHolidays.Select(d => d.Date).ToHashSet();
 
@@ -55,7 +56,16 @@ public sealed class EntryRules(PlannerEntrySnapshot snapshot, DateTimeOffset now
     /// </summary>
     public (string? Start, string? End) Times(PlannerEntryData entry, DateOnly date)
     {
-        if (entry.Dates.FirstOrDefault(d => d.Date == date && d.OverrideTime) is {} selected) return (selected.Time, null);
+        if (entry.Dates.FirstOrDefault(d => d.Date == date && d.OverrideTime) is {} selected) return (selected.Time, selected.EndTime);
+        if (entry.Type == "A" && entry.IsAllDay) return (null, null);
+        if (entry.SameTimeEveryDay && entry.Time!=null && entry.ScheduleOptions is string options) {
+            if(!series.TryGetValue(options,out var schedule))
+                series[options]=schedule=System.Text.Json.JsonSerializer.Deserialize<Planner.Business.Models.Plans.AssignmentSchedule>(options,System.Text.Json.JsonSerializerOptions.Web)!;
+            if(schedule.ClockOn(date) is string at && schedule.ClockSteps?.Count>0) {
+                var end=entry.EndTime is null ? null : ParseTime(entry.EndTime).Add(ParseTime(at).ToTimeSpan()-ParseTime(entry.Time).ToTimeSpan()).ToString("HH:mm");
+                return (at,end);
+            }
+        }
         if (entry.SameTimeEveryDay) return (entry.Time, entry.EndTime);
         var row = entry.Times.FirstOrDefault(t => t.Weekday == ((int)date.DayOfWeek + 6) % 7);
         return (row?.Start, row?.End);
@@ -102,7 +112,7 @@ public sealed class EntryRules(PlannerEntrySnapshot snapshot, DateTimeOffset now
         if (entry.Type == "A")
         {
             if (date is null) return false;
-            if (entry.IsAllDay) return now.UtcDateTime < ToUtc(date.Value.AddDays(1), TimeOnly.MinValue);
+            if (Times(entry, date.Value).Start is null && (entry.IsAllDay || entry.Dates.Any(d => d.Date == date && d.OverrideTime))) return now.UtcDateTime < ToUtc(date.Value.AddDays(1), TimeOnly.MinValue);
             var times = Times(entry, date.Value);
             if (times.Start is null || times.End is null) return false;
             var start = ParseTime(times.Start); var end = ParseTime(times.End);

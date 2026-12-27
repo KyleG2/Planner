@@ -26,7 +26,8 @@
         }
         start.addEventListener("input", dates);
         $("#batch-form").addEventListener("formdata", event => {
-            event.formData.set("completed", String($("#batch-completed").checked));
+            for(const key of ["completed","timed","whenever","hidePaths"])
+                event.formData.set(key, String($("#batch-"+key).checked));
         });
         dates();
         return;
@@ -236,8 +237,9 @@
             if (result.pageNumber < result.totalPages) pages.append(button("Next results", () => search(result.pageNumber+1)));
         } catch (failure) { if (mine === sequence) status.textContent = failure.message; }
     }
-    $("#batch-find").onclick = () => search();
-    $("#batch-search").onkeydown = event => { if (event.key === "Enter") { event.preventDefault(); search(); } };
+    const cancelSearch=PlannerUi.liveSearch($("#batch-search"),()=>search(),()=>sequence++);
+    $("#batch-find").onclick = () => {cancelSearch();search();};
+    $("#batch-search").onkeydown = event => { if (event.key === "Enter") { event.preventDefault(); cancelSearch(); search(); } };
     $("#batch-form").onsubmit = event => { if (prepare.disabled) event.preventDefault(); };
     if (!prepared.length) for (const key of data.picks) add(key);
     render();
